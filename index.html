@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<title>暗算トレーニング</title>
+<style>
+:root{color-scheme:dark;--bg:#101827;--panel:#1b2638;--panel2:#243249;--line:#34445d;--text:#f4f7fb;--muted:#aab7c9;--accent:#76a9ff;--good:#56d69a;--bad:#ff737d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN",Meiryo,sans-serif}
+button,input,select{font:inherit}button{cursor:pointer;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--text);padding:12px 16px}button.primary{background:var(--accent);color:#081426;border:0;font-weight:750}button:disabled{opacity:.45;cursor:not-allowed}
+.wrap{width:min(920px,100%);margin:auto;padding:22px 16px 42px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}.brand{font-size:22px;font-weight:800;letter-spacing:.02em}.sub{color:var(--muted);font-size:13px}
+h1{font-size:26px;margin:8px 0 6px}h2{font-size:19px;margin:0 0 14px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;margin:14px 0}
+.homegrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin-top:22px}.mode{min-height:110px;text-align:left;font-size:18px;font-weight:750}.mode span{display:block;color:var(--muted);font-size:12px;font-weight:500;margin-top:8px}
+.fieldgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:14px}.field{display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:13px}.field input,.field select{width:100%;min-width:0;background:#101a2a;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px}
+.inline{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.check{display:flex;align-items:center;gap:8px;margin:10px 0;color:var(--text)}.check input{width:18px;height:18px;accent-color:var(--accent)}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.muted{color:var(--muted)}.hidden{display:none!important}
+.problem{font-size:clamp(32px,7vw,58px);font-weight:800;text-align:center;line-height:1.45;overflow-wrap:anywhere;margin:28px 0}.problem.small{font-size:clamp(25px,5vw,42px)}
+.answer{display:block;width:min(420px,100%);margin:0 auto;background:#0c1523;color:white;border:2px solid var(--line);border-radius:14px;padding:14px;text-align:center;font-size:28px}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(420px,100%);margin:14px auto}.keypad button{font-size:21px;padding:13px}
+.status{text-align:center;min-height:28px;font-weight:800;letter-spacing:.08em}.status.good{color:var(--good)}.status.bad{color:var(--bad)}
+.stats{display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-variant-numeric:tabular-nums}.review{max-height:48vh;overflow:auto;border:1px solid var(--line);border-radius:12px}.reviewrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);align-items:center;font-variant-numeric:tabular-nums}.reviewrow:last-child{border:0}.reviewrow .expr{overflow-wrap:anywhere}.ok{color:var(--good);font-weight:800}.ng{color:var(--bad);font-weight:800}
+.bigpoints{font-size:32px;font-weight:850}.pill{background:#0f1a2b;border:1px solid var(--line);padding:6px 10px;border-radius:999px;color:var(--muted);font-size:13px}
+.mitori{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre;line-height:1.55;text-align:right;display:inline-block}.mitoriwrap{text-align:center}
+footer{margin-top:30px;text-align:center;color:var(--muted);font-size:12px}
+@media(max-width:480px){.wrap{padding:16px 12px 32px}.panel{padding:16px}.reviewrow{grid-template-columns:minmax(0,1fr) auto}.reviewrow .correct{grid-column:1/-1;color:var(--muted);font-size:13px}.top{align-items:flex-start}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><div><div class="brand">暗算トレーニング</div><div class="sub">自分のペースで、計算力を鍛える。</div></div><div class="pill" id="levelBadge">Lv.1 · 0 pt</div></header>
+<main id="app"></main>
+<footer>ポイントはこのブラウザーに保存されます。</footer>
+</div>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const app = $("#app");
+const modes = {
+  mitori:["見取り算","複数口の足し算・引き算"],
+  mul:["かけ算","桁数を選んで出題"],
+  div:["割り算","割り切れる問題だけ"],
+  sqrt:["開平計算","完全平方数だけ"],
+  percent:["パーセント","例：15% of 1000"],
+  flash:["フラッシュ暗算","数字を順番に表示"]
+};
+let points = Number(localStorage.getItem("ansan_points")||0);
+let currentMode = null, cfg = {}, run = null, timerId = null, missId = null;
+function level(){return Math.floor(points/1000)+1}
+function updateBadge(){$("#levelBadge").textContent=`Lv.${level()} · ${points%1000} pt`}
+updateBadge();
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function home(){
+ clearInterval(timerId);clearTimeout(missId);run=null;
+ app.innerHTML=`<section class="panel"><h1>暗算トレーニング</h1><p class="muted">練習したいモードを選んでください。</p><div class="homegrid">${Object.entries(modes).map(([k,v])=>`<button class="mode" data-mode="${k}">${v[0]}<span>${v[1]}</span></button>`).join("")}<button class="mode" id="pointsBtn">ポイント<span>レベルと累計ポイント</span></button></div></section>`;
+ app.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>settings(b.dataset.mode));
+ $("#pointsBtn").onclick=pointsPage;
+}
+function pointsPage(){
+ app.innerHTML=`<section class="panel"><h1>ポイント</h1><div class="bigpoints">レベル ${level()}</div><p class="muted">${points%1000} / 1000 pt（次のレベルまで ${1000-points%1000} pt）</p><p>累計 ${points} pt</p><div class="actions"><button id="back">ホームに戻る</button></div></section>`;
+ $("#back").onclick=home;
+}
+function numField(id,label,val,min=1,max=8){return `<label class="field">${label}<input id="${id}" type="number" min="${min}" max="${max}" value="${val}"></label>`}
+function rangeFields(prefix,label,min=1,max=8){return `<div class="field"><span>${label}（最小〜最大）</span><div class="inline"><input id="${prefix}Min" aria-label="${label}最小" type="number" min="${min}" max="${max}" value="${min}"><span>〜</span><input id="${prefix}Max" aria-label="${label}最大" type="number" min="${min}" max="${max}" value="${max}"></div></div>`}
+function commonSettings(){
+ return `<section class="panel"><h2>出題設定</h2><div class="inline"><label class="check"><input type="radio" name="runType" value="count" checked>問題数</label><label class="check"><input type="radio" name="runType" value="time">制限時間</label></div><div class="fieldgrid" id="commonFields">${numField("count","問題数",20,1,100)}<label class="field hidden" id="timeField">制限時間（分）<input id="minutes" type="number" min="1" max="60" value="2"></label></div></section>`;
+}
+function settings(mode){
+ currentMode=mode;
+ let body="";
+ if(mode==="mitori"){
+ body=`<section class="panel"><h2>見取り算の設定</h2><div class="fieldgrid">${numField("terms","口数",5,2,20)}${rangeFields("int","整数部分の桁数",1,8)}</div><label class="check"><input id="subtract" type="checkbox" checked>引き算を含める</label><label class="check"><input id="nonnegative" type="checkbox">途中計算でマイナスにならない</label><label class="check"><input id="mDec" type="checkbox">小数点あり</label><div class="fieldgrid hidden" id="mDecFields">${rangeFields("dec","小数部分の桁数",1,6)}</div><p class="muted">小数部分の桁数は問題ごとに選び、その問題の全項でそろえます。</p></section>`;
+ } else if(mode==="mul"||mode==="div"){
+ body=`<section class="panel"><h2>${modes[mode][0]}の設定</h2><div class="fieldgrid">${rangeFields("aInt",mode==="mul"?"1つ目の整数桁":"割られる数の整数桁",1,8)}${rangeFields("bInt",mode==="mul"?"2つ目の整数桁":"割る数の整数桁",1,8)}</div><label class="check"><input id="aDecimal" type="checkbox">1つ目に小数点を含める</label><div class="fieldgrid hidden" id="aDecFields">${rangeFields("aDec","1つ目の小数桁",1,6)}</div><label class="check"><input id="bDecimal" type="checkbox">2つ目に小数点を含める</label><div class="fieldgrid hidden" id="bDecFields">${rangeFields("bDec","2つ目の小数桁",1,6)}</div><p class="muted">${mode==="div"?"必ず割り切れる問題を出題します。":"2つの数の桁数を独立して設定できます。"}</p></section>`;
+ } else if(mode==="sqrt"){
+ body=`<section class="panel"><h2>開平計算の設定</h2><div class="fieldgrid">${rangeFields("rad","平方数（根号の中）の桁数",1,6)}</div><p class="muted">完全平方数だけを出題します。答えは整数です。</p></section>`;
+ } else if(mode==="percent"){
+ body=`<section class="panel"><h2>パーセントの設定</h2><div class="fieldgrid">${rangeFields("base","元の数字の桁数",1,8)}${rangeFields("pct","パーセントの上限桁数（かけ算設定）",1,8)}</div><p class="muted">出題形式：15% of 1000。パーセントの桁数は独立指定せず、上限だけを設定します。</p></section>`;
+ } else {
+ body=`<section class="panel"><h2>フラッシュ暗算の設定</h2><div class="fieldgrid">${numField("digits","数字の桁数",3,1,3)}${numField("mouths","口数",10,5,15)}<label class="field">表示時間（秒）<input id="duration" type="number" min="3" max="15" step=".5" value="8"></label></div><p class="muted">各数字を同じ長さだけ表示します。表示後に合計を入力します。</p></section>`;
+ }
+ app.innerHTML=`<div class="inline"><button id="homeBtn">← ホーム</button><h1>${modes[mode][0]}</h1></div>${commonSettings()}${body}<div class="actions"><button class="primary" id="start">スタート</button></div>`;
+ $$('input[name="runType"]').forEach(r=>r.onchange=()=>{$("#count").parentElement.classList.toggle("hidden",r.value!=="count"||!r.checked);$("#timeField").classList.toggle("hidden",r.value!=="time"||!r.checked)});
+ if(mode==="mitori"){$("#mDec").onchange=()=>$("#mDecFields").classList.toggle("hidden",!$("#mDec").checked)}
+ if(mode==="mul"||mode==="div"){["a","b"].forEach(x=>$("#"+x+"Decimal").onchange=()=>$("#"+x+"DecFields").classList.toggle("hidden",!$("#"+x+"Decimal").checked))}
+ $("#homeBtn").onclick=home;$("#start").onclick=()=>startRun(readConfig(mode));
+}
+function $$(s){return [...document.querySelectorAll(s)]}
+function val(id){return Number($("#"+id).value)}
+function getRange(prefix,min,max){let a=val(prefix+"Min"),b=val(prefix+"Max");if(!Number.isInteger(a)||!Number.isInteger(b)||a<min||b>max||a>b)throw Error("桁数の範囲を確認してください。");return [a,b]}
+function randInt(a,b){return Math.floor(Math.random()*(b-a+1))+a}
+function digits(n){return String(Math.abs(n)).length}
+function readConfig(mode){
+ const type=$('input[name="runType"]:checked').value;
+ let c={type,count: type==="count"?val("count"):0,seconds:type==="time"?val("minutes")*60:0};
+ if(type==="count"&&(!Number.isInteger(c.count)||c.count<1||c.count>100))throw Error("問題数は1〜100で指定してください。");
+ if(type==="time"&&(!Number.isFinite(c.seconds)||c.seconds<60||c.seconds>3600))throw Error("制限時間は1〜60分で指定してください。");
+ if(mode==="mitori"){c.terms=val("terms");if(c.terms<2||c.terms>20)throw Error("口数は2〜20で指定してください。");c.int=getRange("int",1,8);c.subtract=$("#subtract").checked;c.nonnegative=$("#nonnegative").checked;c.dec=$("#mDec").checked;c.decRange=c.dec?getRange("dec",1,6):[0,0]}
+ if(mode==="mul"||mode==="div"){c.aInt=getRange("aInt",1,8);c.bInt=getRange("bInt",1,8);c.aDec=$("#aDecimal").checked?getRange("aDec",1,6):[0,0];c.bDec=$("#bDecimal").checked?getRange("bDec",1,6):[0,0]}
+ if(mode==="sqrt"){c.rad=getRange("rad",1,6)}
+ if(mode==="percent"){c.base=getRange("base",1,8);c.pct=getRange("pct",1,8)}
+ if(mode==="flash"){c.digits=val("digits");c.mouths=val("mouths");c.duration=val("duration");if(c.digits<1||c.digits>3||c.mouths<5||c.mouths>15||c.duration<3||c.duration>15||Math.round(c.duration*2)!==c.duration*2)throw Error("フラッシュ暗算の設定を確認してください。")}
+ return c;
+}
+function fmtScaled(n,scale){let neg=n<0?"-":"";let s=String(Math.abs(n)).padStart(scale+1,"0");if(!scale)return neg+s;return neg+s.slice(0,-scale)+"."+s.slice(-scale)}
+function randDigits(d){return randInt(d===1?1:10**(d-1),10**d-1)}
+function randByRange(r){return randDigits(randInt(r[0],r[1]))}
+function makeMitori(c){
+ let scale=c.dec?randInt(c.decRange[0],c.decRange[1]):0, factor=10**scale;
+ let vals=[],sum=0,expr=[];
+ for(let i=0;i<c.terms;i++){
+   let magnitude=randByRange(c.int)*factor+ (scale?randInt(0,factor-1):0);
+   let sign=1;
+   if(i===0&&!c.nonnegative&&c.subtract&&Math.random()<.25)sign=-1;
+   if(i>0&&c.subtract&&Math.random()<.48)sign=-1;
+   if(c.nonnegative&&sum+magnitude*sign<0)sign=1;
+   if(i===0&&c.nonnegative)sign=1;
+   vals.push(sign*magnitude);sum+=sign*magnitude;
+ }
+ const width=Math.max(...vals.map(v=>fmtScaled(v,scale).length));
+ const lines=vals.map((v,i)=>`${i===0?" ":"+" .slice(0,0)}${v<0?"−":i===0?" ":"+"} ${fmtScaled(Math.abs(v),scale)}`);
+ const exprText=lines.join("\n");
+ return {prompt:`<div class="mitoriwrap"><div class="mitori">${esc(exprText)}</div></div>`,answer:fmtScaled(sum,scale),plain:vals.map((v,i)=>`${i===0?"":v<0?" − ":" + "}${fmtScaled(Math.abs(v),scale)}`).join(""),kind:"decimal",scale};
+}
+function operand(range,decRange){let d=randByRange(range),scale=decRange[0]===0?0:randInt(decRange[0],decRange[1]),factor=10**scale,raw=d*factor+(scale?randInt(0,factor-1):0);return {raw,scale,text:fmtScaled(raw,scale)}}
+function makeMul(c){
+ let a=operand(c.aInt,c.aDec),b=operand(c.bInt,c.bDec),raw=a.raw*b.raw,scale=a.scale+b.scale;
+ return {prompt:`${a.text} × ${b.text}`,answer:fmtScaled(raw,scale),plain:`${a.text} × ${b.text}`,kind:"decimal",scale};
+}
+function makeDiv(c){
+ // Generate an exact finite decimal quotient by choosing integer-scaled operands.
+ for(let tries=0;tries<3000;tries++){
+   let a=operand(c.aInt,c.aDec),b=operand(c.bInt,c.bDec);if(!b.raw)continue;
+   // Only accept exact integer division in common raw units; scale conversion is exact.
+   let numerator=a.raw*10**b.scale,denominator=b.raw*10**a.scale;
+   if(numerator%denominator!==0)continue;
+   let q=numerator/denominator;
+   return {prompt:`${a.text} ÷ ${b.text}`,answer:String(q),plain:`${a.text} ÷ ${b.text}`,kind:"integer",scale:0};
+ }
+ // Guaranteed fallback: use divisor 1 (or 1.0), and integer dividend.
+ let a=operand(c.aInt,[0,0]),b={raw:1,scale:0,text:"1"};
+ return {prompt:`${a.text} ÷ 1`,answer:String(a.raw),plain:`${a.text} ÷ 1`,kind:"integer",scale:0};
+}
+function makeSqrt(c){
+ for(let i=0;i<1000;i++){let n=randInt(1,999),sq=n*n,d=digits(sq);if(d>=c.rad[0]&&d<=c.rad[1])return {prompt:`√ ${sq}`,answer:String(n),plain:`√ ${sq}`,kind:"integer",scale:0}}
+ let n=1;while(digits(n*n)<c.rad[0])n++;return {prompt:`√ ${n*n}`,answer:String(n),plain:`√ ${n*n}`,kind:"integer",scale:0};
+}
+function makePercent(c){
+ let base=randByRange(c.base),maxPct=10**c.pct[1]-1,pct=randInt(1,maxPct);
+ let product=base*pct;
+ // Whole-number answers keep the mental-arithmetic exercise exact.
+ return {prompt:`${pct}% of ${base}`,answer:fmtScaled(product,2),plain:`${pct}% of ${base}`,kind:"decimal",scale:2};
+}
+function makeFlash(c){
+ let nums=Array.from({length:c.mouths},()=>randInt(10**(c.digits-1),10**c.digits-1));
+ return {nums,answer:String(nums.reduce((a,b)=>a+b,0)),duration:c.duration};
+}
+function gen(mode,c){return mode==="mitori"?makeMitori(c):mode==="mul"?makeMul(c):mode==="div"?makeDiv(c):mode==="sqrt"?makeSqrt(c):makePercent(c)}
+function startRun(c){
+ try{cfg=c;if(currentMode==="flash"){startFlash(c);return}run={items:[],index:0,correct:0,answered:0,started:Date.now(),remaining:c.seconds,history:[]};if(c.type==="count")run.items=Array.from({length:c.count},()=>gen(currentMode,c));showPlay();if(c.type==="time"){updateClock();timerId=setInterval(()=>{run.remaining=Math.max(0,c.seconds-(Date.now()-run.started)/1000);updateClock();if(run.remaining<=0)finishRun()},100)}}
+ catch(e){alert(e.message||"設定を確認してください。")}
+}
+function showPlay(){
+ let p=run.items[run.index]||gen(currentMode,cfg);if(cfg.type==="time"&&run.items.length<=run.index)run.items.push(p);
+ app.innerHTML=`<div class="stats"><span>${modes[currentMode][0]} · <span id="progress">${run.index+1}${cfg.type==="count"?"/"+cfg.count:"問目"}</span></span><span id="clock">${cfg.type==="time"?"残り "+Math.ceil(run.remaining)+"秒":"経過 0秒"}</span></div><section class="panel"><div class="problem ${currentMode==="mitori"?"small":""}" id="question">${p.prompt}</div><div class="status" id="status"></div><input class="answer" id="answer" inputmode="decimal" autocomplete="off" placeholder="答え" aria-label="答え"><div class="keypad" id="keypad">${["7","8","9","4","5","6","1","2","3","−","0","⌫"].map(k=>`<button data-key="${k}">${k}</button>`).join("")}<button data-key=".">.</button><button data-key="clear">C</button><button data-key="enter">決定</button></div><div class="actions"><button id="exit">SET（終了）</button></div></section>`;
+ $("#answer").focus();$("#answer").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();submitAnswer()}};
+ $("#keypad").onclick=e=>{let b=e.target.closest("button");if(!b)return;let k=b.dataset.key,input=$("#answer");if(k==="enter")submitAnswer();else if(k==="clear")input.value="";else if(k==="⌫")input.value=input.value.slice(0,-1);else input.value+=k==="−"?"-":k;input.focus()};
+ $("#exit").onclick=()=>{clearInterval(timerId);home()};
+ updateClock();
+}
+function updateClock(){let el=$("#clock");if(!el||!run)return;if(cfg.type==="time")el.textContent=`残り ${Math.ceil(run.remaining)}秒`;else el.textContent=`経過 ${((Date.now()-run.started)/1000).toFixed(1)}秒`}
+function normalize(s){return s.trim().replace(/−/g,"-").replace(/,/g,"")}
+function submitAnswer(){
+ if(!run)return;let p=run.items[run.index],given=normalize($("#answer").value);if(!given)return;
+ if(p.kind==="decimal"&&p.scale>0){let re=new RegExp(`^-?\\\\d+\\\\.\\\\d{${p.scale}}$`);if(!re.test(given))return}
+ let ok=given===p.answer;run.answered++;if(ok)run.correct++;run.history.push({prompt:p.plain,given,answer:p.answer,ok});
+ if(currentMode==="flash")return;
+ if(!ok){$("#status").textContent="MISS";$("#status").className="status bad";$("#answer").disabled=true;$("#keypad").querySelectorAll("button").forEach(b=>b.disabled=true);missId=setTimeout(nextQuestion,1000)}else nextQuestion();
+}
+function nextQuestion(){
+ if(!run)return;run.index++;if(cfg.type==="count"&&run.index>=cfg.count){finishRun();return}
+ let p=cfg.type==="time"?gen(currentMode,cfg):run.items[run.index];if(cfg.type==="time")run.items[run.index]=p;
+ $("#progress").textContent=`${run.index+1}${cfg.type==="count"?"/"+cfg.count:"問目"}`;$("#question").innerHTML=p.prompt;$("#status").textContent="";$("#status").className="status";$("#answer").value="";$("#answer").disabled=false;$("#keypad").querySelectorAll("button").forEach(b=>b.disabled=false);$("#answer").focus();
+}
+function finishRun(){
+ if(!run)return;clearInterval(timerId);clearTimeout(missId);
+ points+=run.answered*10;localStorage.setItem("ansan_points",String(points));updateBadge();
+ let elapsed=(Date.now()-run.started)/1000,rate=run.answered?Math.round(run.correct/run.answered*100):0;
+ app.innerHTML=`<section class="panel"><h1>結果</h1><div class="fieldgrid"><div><div class="muted">正解率</div><div class="bigpoints">${rate}%</div></div><div><div class="muted">正解数</div><div class="bigpoints">${run.correct}/${run.answered}</div></div><div><div class="muted">時間</div><div class="bigpoints">${elapsed.toFixed(1)}秒</div></div><div><div class="muted">獲得ポイント</div><div class="bigpoints">+${run.answered*10} pt</div></div></div><h2 style="margin-top:24px">問題の振り返り</h2><div class="review">${run.history.map((h,i)=>`<div class="reviewrow"><span class="expr">${i+1}. ${esc(h.prompt)}<br><span class="muted">入力：${esc(h.given)}</span></span><span class="${h.ok?"ok":"ng"}">${h.ok?"○":"×"}</span><span class="correct">正解：${esc(h.answer)}</span></div>`).join("")}</div><div class="actions"><button class="primary" id="home">ホームへ</button><button id="again">同じ設定でもう一度</button></div></section>`;
+ $("#home").onclick=home;$("#again").onclick=()=>settings(currentMode);run=null;
+}
+function startFlash(c){
+ let f=makeFlash(c),index=0,per=c.duration*1000/c.mouths,start=performance.now();
+ app.innerHTML=`<div class="stats"><span>フラッシュ暗算</span><span id="flashProgress">1 / ${c.mouths}</span></div><section class="panel"><div class="problem" id="flashNumber"></div><div class="muted" style="text-align:center">表示中は数字を覚えてください</div></section><div class="actions"><button id="cancelFlash">SET（中止）</button></div>`;
+ $("#cancelFlash").onclick=home;
+ function tick(){if(!run&&currentMode!=="flash")return;let now=performance.now(),next=Math.floor((now-start)/per);if(next>=c.mouths){$("#flashNumber").textContent="";flashAnswer(f);return}if(next!==index){index=next;$("#flashProgress").textContent=`${index+1} / ${c.mouths}`;}$("#flashNumber").textContent=f.nums[index];let delay=Math.max(5,start+(index+1)*per-performance.now());timerId=setTimeout(tick,delay)}
+ run={flash:true};currentMode="flash";$("#flashNumber").textContent=f.nums[0];timerId=setTimeout(tick,per);
+}
+function flashAnswer(f){
+ clearTimeout(timerId);
+ app.innerHTML=`<section class="panel"><h1>合計を入力</h1><div class="problem">${f.nums.length}口</div><input class="answer" id="flashAnswer" inputmode="numeric" placeholder="合計"><div class="keypad" id="flashKeys">${["7","8","9","4","5","6","1","2","3","⌫","0","C"].map(k=>`<button data-k="${k}">${k}</button>`).join("")}</div><div class="actions"><button class="primary" id="flashSubmit">決定</button><button id="flashCancel">SET（中止）</button></div><div class="status" id="flashStatus"></div></section>`;
+ $("#flashCancel").onclick=home;$("#flashKeys").onclick=e=>{let k=e.target.closest("button")?.dataset.k;if(!k)return;let x=$("#flashAnswer");if(k==="C")x.value="";else if(k==="⌫")x.value=x.value.slice(0,-1);else x.value+=k;x.focus()};
+ $("#flashSubmit").onclick=()=>{let given=normalize($("#flashAnswer").value);if(!given)return;let ok=given===f.answer;points+=10;localStorage.setItem("ansan_points",String(points));updateBadge();app.innerHTML=`<section class="panel"><div class="problem">${ok?"○":"MISS"}</div><p class="muted" style="text-align:center">正解：${f.answer} · +10 pt</p><div class="actions"><button class="primary" id="backSettings">設定に戻る</button></div></section>`;$("#backSettings").onclick=()=>settings("flash")};
+}
+home();
+</script>
+</body></html>
