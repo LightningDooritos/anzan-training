@@ -758,198 +758,43 @@ document.addEventListener('keydown',e=>{
  }
 },true);
 
-// ===== 暗トレ道場 拡張機能 =====
+// ===== 暗トレ道場：外観設定・練習履歴 =====
 const dojoStore={
  get(k,d){try{return JSON.parse(localStorage.getItem('ansan_'+k))??d}catch{return d}},
  set(k,v){localStorage.setItem('ansan_'+k,JSON.stringify(v));}
 };
-const dojoTitles={5:'暗算ビギナー',10:'暗算ルーキー',15:'暗算チャレンジャー',20:'暗算ファイター',25:'暗算プレイヤー',30:'暗算エキスパート',35:'暗算スペシャリスト',40:'暗算エリート',45:'暗算マニア',50:'暗算プロ',55:'暗算仙人候補',60:'暗算仙人',65:'暗算グランドマスター候補',70:'暗算グランドマスター',75:'暗算レジェンド候補',80:'暗算レジェンド',85:'暗算神域',90:'暗算覇者',95:'暗算王'};
-function dojoTitle(lv){if(lv>=100)return `マスター${lv===100?'初段':lv===150?'二段':lv===200?'三段':lv===250?'四段':lv===300?'五段':lv===350?'六段':lv===400?'七段':lv===450?'八段':lv===500?'九段':lv===550?'十段':(Math.floor((lv-100)/50)+1)+'段'}`;let k=Object.keys(dojoTitles).map(Number).filter(n=>n<=lv).sort((a,b)=>b-a)[0];return k?dojoTitles[k]:'称号なし'}
-const dojoModeDefs=[['mitori','見取り算','見取り算'],['mul','掛け算','掛け算'],['div','割り算','割り算'],['sqrt','開平','開平'],['cbrt','開立','開立'],['rem','余り算','余り算'],['percent','パーセント','割合'],['gcd','GCD','GCD'],['lcm','LCM','LCM'],['base','N進法','N進法'],['flash','フラッシュ暗算','フラッシュ'],['mixedFlash','混合フラッシュ暗算','混合'],['prime','素因数分解','素因数分解']];
-const dojoAchievements=[];
-function dojoAdd(id,cat,name,desc,word,slot,kind,mode,goal){dojoAchievements.push({id,cat,name,desc,word,slot,kind,mode,goal})}
-[['first','第一歩',1,'駆け出しの','prefix'],['ten','習慣の始まり',10,'努力家','prefix'],['fifty','継続は力なり',50,'不屈の','prefix'],['hundred','常連',100,'生粋の','prefix'],['fivehundred','暗算漬け',500,'暗算マニア','suffix'],['thousand','伝説の修行者',1000,'伝説の','prefix']].forEach(([id,n,g,w,s])=>dojoAdd('cont_'+id,'継続系',n,`練習を${g}回完了` ,w,s,'sessions',null,g));
-for(const [m,label,word] of dojoModeDefs){for(const [n,g] of [[10,`${label}好き`],[100,`${label}の達人`],[1000,`${label}の極み`]])dojoAdd(`mode_${m}_${n}`,'モード系',g,`${label}を${n}回完了`,n===10?`${word}好き`:n===100?`${word}の達人`:`${word}の極み`,'suffix','mode',m,n)}
-[['perfect1','初パーフェクト',1,'精密な','prefix'],['perfect10','精密計算',10,'完璧主義','prefix'],['perfect50','ミス知らず',50,'無敵の','prefix'],['perfect100','百発百中',100,'百発百中の','prefix'],['nomiss100','ノーミスの達人',100,'ノーミスの達人','suffix']].forEach(([id,n,g,w,s],i)=>dojoAdd('precision_'+id,'精度系',n,i===4?'ノーミスで100回完了':`全問正解を${g}回達成`,w,s,i===4?'nomiss':'perfect',null,g));
-[['rc_first','初挑戦','Random Challengeを1回完了','挑戦者','suffix','rcfirst',null,1],['rc_beginner','挑戦者','Beginnerをクリア','勇敢な','prefix','difficulty','Beginner',1],['rc_intermediate','中級突破','Intermediateをクリア','果敢な','prefix','difficulty','Intermediate',1],['rc_advanced','上級突破','Advancedをクリア','強気な','prefix','difficulty','Advanced',1],['rc_expert','強者','Expertをクリア','強者','suffix','difficulty','Expert',1],['rc_lunatic','狂気への挑戦','Lunaticをクリア','孤高の','prefix','difficulty','Lunatic',1],['rc_all','全難易度制覇','5つの難易度をすべてクリア','百戦錬磨の','prefix','allrc',null,5],['rc_100','常勝挑戦者','Random Challengeを累計100回完了','チャレンジャー','suffix','rc100',null,100]].forEach(a=>dojoAdd(a[0],'挑戦者系',a[1],a[2],a[3],a[4],a[5],a[6],a[7]));
-function dojoState(){return dojoStore.get('progress',{sessions:0,seconds:0,problems:0,correct:0,modeCounts:{},perfect:0,nomiss:0,randomCount:0,randomDifficulties:[]})}
-function dojoUnlocks(){return dojoStore.get('unlocks',[])}
-function dojoProgress(a,s){if(a.kind==='sessions')return s.sessions;if(a.kind==='mode')return s.modeCounts[a.mode]||0;if(a.kind==='perfect')return s.perfect;if(a.kind==='nomiss')return s.nomiss;if(a.kind==='rcfirst'||a.kind==='rc100')return s.randomCount;if(a.kind==='difficulty')return s.randomDifficulties.includes(a.mode)?1:0;if(a.kind==='allrc')return ['Beginner','Intermediate','Advanced','Expert','Lunatic'].filter(x=>s.randomDifficulties.includes(x)).length;return 0}
-function dojoCheck(s){let unlocked=dojoUnlocks(),newOnes=[];for(const a of dojoAchievements){if(!unlocked.includes(a.id)&&dojoProgress(a,s)>=a.goal){unlocked.push(a.id);newOnes.push(a)}}dojoStore.set('unlocks',unlocked);return newOnes}
-function dojoTrack(r,mode,elapsed,kind='normal'){
- if(!r)return;let s=dojoState();s.sessions++;s.seconds+=Math.max(0,elapsed||0);let completed=r.prime?r.completed:r.answered;if(r.prime){r.correct=r.completed;r.answered=r.completed;}s.problems+=completed||0;s.correct+=r.correct||0;
- if(mode&&mode!=='random')s.modeCounts[mode]=(s.modeCounts[mode]||0)+1;
- const isChallenge=!!r.randomChallenge||!!r.randomMixed&&!!cfg?.randomChallenge;
- if(isChallenge){s.randomCount++;let d=r.challengeName||cfg?.challengeName;if(d&&!s.randomDifficulties.includes(d))s.randomDifficulties.push(d)}
- if(r.noMiss&&(!r.failed)&&((r.correct||0)===(r.answered||r.completed||0)))s.nomiss++;
- if(!r.failed&&(r.correct||0)>0&&(r.correct||0)===(r.answered||r.completed||0))s.perfect++;
- dojoStore.set('progress',s);return dojoCheck(s);
+localStorage.removeItem('ansan_profile');localStorage.removeItem('ansan_progress');localStorage.removeItem('ansan_unlocks');
+const dojoModeDefs=[['mitori','見取り算'],['mul','掛け算'],['div','割り算'],['sqrt','開平'],['cbrt','開立'],['rem','余り算'],['percent','パーセント'],['gcd','GCD'],['lcm','LCM'],['base','N進法'],['flash','フラッシュ暗算'],['mixedFlash','混合フラッシュ暗算'],['prime','素因数分解']];
+function dojoRecordButton(r,mode,elapsed){
+ const actions=app.querySelector('.actions'); if(!actions||$('#dojoSaveRecord'))return;
+ const b=document.createElement('button');b.id='dojoSaveRecord';b.textContent='記録を保存';
+ b.onclick=()=>{const hist=dojoStore.get('history',[]);const total=r.answered??r.completed??1;const correct=r.correct??r.completed??0;hist.unshift({id:Date.now(),mode:mode||'unknown',date:new Date().toISOString(),elapsed,correct,total,accuracy:total?Math.round(correct/total*100):0,settings:cfg||{},difficulty:r.challengeName||cfg?.challengeName||''});dojoStore.set('history',hist);b.textContent='保存しました';b.disabled=true};
+ actions.prepend(b);
 }
-function dojoLevelNotice(lv){let title=dojoTitle(lv),isTitle=!!dojoTitles[lv]||lv>=100;app.insertAdjacentHTML('beforeend',`<div class="dojo-overlay" id="dojoLevelNotice"><section class="panel dojo-pop"><div class="dojo-spark">${isTitle?'✦ TITLE UNLOCKED ✦':'LEVEL UP'}</div><h1>レベル ${lv}</h1><div class="dojo-word">${esc(title)}</div><p>${isTitle?'新しい称号を獲得しました！':'レベルアップ！'}</p><button class="primary" id="dojoLevelOk">OK</button></section></div>`);$('#dojoLevelOk').onclick=()=>$('#dojoLevelNotice')?.remove()}
-function dojoNotice(items){if(!items?.length)return;try{let ac=new (window.AudioContext||window.webkitAudioContext)(),o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.setValueAtTime(660,ac.currentTime);o.frequency.exponentialRampToValueAtTime(990,ac.currentTime+.16);g.gain.setValueAtTime(.045,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.28);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.28);setTimeout(()=>ac.close(),400)}catch(e){}let a=items[0];const more=items.length>1?`ほか${items.length-1}個の実績も同時に達成！`:'';const old=app.innerHTML;app.insertAdjacentHTML('beforeend',`<div class="dojo-overlay" id="dojoNotice"><section class="panel dojo-pop"><div class="dojo-spark">✦ ACHIEVEMENT UNLOCKED ✦</div><h1>${esc(a.name)}</h1><p>新しい肩書きワードを獲得！</p><div class="dojo-word">${esc(a.word)}</div><p class="muted">${more}</p><button class="primary" id="dojoNoticeOk">OK</button></section></div>`);$('#dojoNoticeOk').onclick=()=>$('#dojoNotice')?.remove()}
-function dojoRecordButton(r,mode,elapsed){const actions=app.querySelector('.actions');if(!actions||$('#dojoSaveRecord'))return;const b=document.createElement('button');b.id='dojoSaveRecord';b.textContent='記録を保存';b.onclick=()=>{let hist=dojoStore.get('history',[]);hist.unshift({id:Date.now(),mode:mode||'unknown',date:new Date().toISOString(),elapsed,correct:r.correct||r.completed||0,total:r.answered||r.completed||0,accuracy:(r.answered||r.completed)?Math.round((r.correct||r.completed)/(r.answered||r.completed)*100):0,settings:cfg||{},difficulty:r.challengeName||cfg?.challengeName||''});dojoStore.set('history',hist);b.textContent='保存しました';b.disabled=true};actions.prepend(b)}
-const dojoBaseFinishRun=finishRun;finishRun=function(failed=false){const oldLevel=level(),r=run,mode=r?.randomChallenge?'random':currentMode,elapsed=r?(Date.now()-r.started)/1000:0; if(r)r.failed=failed;const completed=dojoBaseFinishRun(failed);if(r){const unlocked=dojoTrack(r,mode,elapsed);dojoRecordButton(r,mode,elapsed);if(level()>oldLevel)setTimeout(()=>dojoLevelNotice(level()),250);if(unlocked?.length)setTimeout(()=>dojoNotice(unlocked),1200)}return completed};
-const dojoBaseFinishPrime=finishPrime;finishPrime=function(failed=false){const oldLevel=level(),r=run,mode=r?.randomChallenge?'random':currentMode,elapsed=r?(Date.now()-r.started)/1000:0;if(r)r.failed=failed;const out=dojoBaseFinishPrime(failed);if(r){const unlocked=dojoTrack(r,mode,elapsed);dojoRecordButton(r,mode,elapsed);if(level()>oldLevel)setTimeout(()=>dojoLevelNotice(level()),250);if(unlocked?.length)setTimeout(()=>dojoNotice(unlocked),1200)}return out};
-// Flash-only practice results are wrapped at the answer submission point.
-let dojoFlashStarted=0;const dojoBaseStartFlash=startFlash;startFlash=function(c){dojoFlashStarted=Date.now();dojoBaseStartFlash(c)};const dojoBaseFlashAnswer=flashAnswer;flashAnswer=function(f){dojoBaseFlashAnswer(f);if(run?.flash)run.started=dojoFlashStarted};const dojoBaseStartMixed=startMixedFlash;startMixedFlash=function(c){dojoFlashStarted=Date.now();dojoBaseStartMixed(c)};const dojoBaseMixedAnswer=mixedFlashAnswer;mixedFlashAnswer=function(f){dojoBaseMixedAnswer(f);if(run?.flash)run.started=dojoFlashStarted};const dojoBaseFlashKey=flashKey;flashKey=function(k,f){if(k==='決定'&&run?.flash&&run.buffer){const ok=run.buffer=== (f||run.flashData)?.answer;const r={answered:1,correct:ok?1:0,noMiss:!!run.noMiss,started:run.started||dojoFlashStarted,history:[]};const mode=currentMode,elapsed=Math.max(0,(Date.now()-(run.started||dojoFlashStarted))/1000);dojoBaseFlashKey(k,f);const u=dojoTrack(r,mode,elapsed,'flash');dojoRecordButton(r,mode,elapsed);if(u.length)setTimeout(()=>dojoNotice(u),250);return}return dojoBaseFlashKey(k,f)};
-const dojoBaseMixedKey=mixedFlashKey;mixedFlashKey=function(k){if(k==='決定'&&run?.stage==='answer'&&run.buffer&&run.buffer!=='-'){const ok=run.buffer===run.flashData?.answer,r={answered:1,correct:ok?1:0,noMiss:!!run.noMiss,started:run.started||dojoFlashStarted};const mode=currentMode,elapsed=Math.max(0,(Date.now()-(run.started||dojoFlashStarted))/1000);dojoBaseMixedKey(k);const u=dojoTrack(r,mode,elapsed,'flash');dojoRecordButton(r,mode,elapsed);if(u.length)setTimeout(()=>dojoNotice(u),250);return}return dojoBaseMixedKey(k)};
-function dojoPalette(name,mode='dark'){
- const themes={
-  Blue:['#10213b','#1b2f4d','#365d91','#76a9ff','#f4f7fb','#aab7c9'],
-  Fire:['#17120f','#2a211b','#5b3827','#ff9a45','#fff4e9','#c8b8aa'],
-  Purple:['#21172d','#342343','#67427e','#d68be8','#fff5ff','#c7b2ce'],
-  Teal:['#102a2a','#193d3b','#28635e','#65c9b8','#effffc','#a8c9c4'],
-  Lime:['#171d10','#29351b','#465d2b','#b8e45d','#f7ffe9','#c0cba9'],
-  'Electric Dream':['#101b3d','#1d2c59','#3c4f91','#56d8ef','#f3f8ff','#b7c9e7'],
-  Sunset:['#321d28','#4d2b38','#8d4850','#ffad7a','#fff5ee','#e5c6c1'],
-  Aurora:['#102b31','#194448','#26726b','#70e0b2','#effff8','#b3d9ce']
- };
- let c=[...(themes[name]||themes.Blue)];
- if(mode==='light')c=['#f2f5fa','#ffffff','#e8eef7',c[3],'#172235','#5d6b80'];
- return {bg:c[0],panel:c[1],panel2:c[2],accent:c[3],text:c[4],muted:c[5]};
-}
-function dojoHexText(hex){
- const h=String(hex||'#000000').replace('#','');
- if(!/^[0-9a-f]{6}$/i.test(h))return '#ffffff';
- const n=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
- return .2126*n[0]+.7152*n[1]+.0722*n[2]>.42?'#101827':'#ffffff';
-}
-function dojoSetTheme(){
- const a=dojoStore.get('appearance',{}),mode=a.mode||theme||'dark',palette=dojoPalette(a.theme||'Blue',mode),root=document.documentElement;
- let c={...palette};
- // Custom colors are opt-in so changing a preset always restores its own palette.
- if(a.customEnabled&&a.custom){
-  for(const k of ['bg','panel','panel2','accent','text','muted'])if(/^#[0-9a-f]{6}$/i.test(a.custom[k]||''))c[k]=a.custom[k];
+const dojoOriginalFinishRun=finishRun;
+finishRun=function(failed=false){const r=run,mode=r?.randomChallenge?'random':currentMode,elapsed=r?Math.max(0,(Date.now()-r.started)/1000):0;const out=dojoOriginalFinishRun(failed);if(r)dojoRecordButton(r,mode,elapsed);return out};
+const dojoOriginalFinishPrime=finishPrime;
+finishPrime=function(failed=false){const r=run,mode=r?.randomChallenge?'random':currentMode,elapsed=r?Math.max(0,(Date.now()-r.started)/1000):0;const out=dojoOriginalFinishPrime(failed);if(r)dojoRecordButton(r,mode,elapsed);return out};
+// Flash modes finish on a single submitted answer rather than through finishRun.
+const dojoOriginalFlashKey=flashKey;
+flashKey=function(k,f){if(k==='決定'&&run?.flash&&run.buffer){const r={answered:1,correct:run.buffer===(f||run.flashData)?.answer?1:0};const mode=currentMode,elapsed=Math.max(0,(Date.now()-(run.started||Date.now()))/1000);const out=dojoOriginalFlashKey(k,f);dojoRecordButton(r,mode,elapsed);return out}return dojoOriginalFlashKey(k,f)};
+const dojoOriginalMixedFlashKey=mixedFlashKey;
+mixedFlashKey=function(k){if(k==='決定'&&run?.stage==='answer'&&run.buffer&&run.buffer!=='-'){const r={answered:1,correct:run.buffer===run.flashData?.answer?1:0};const mode=currentMode,elapsed=Math.max(0,(Date.now()-(run.started||Date.now()))/1000);const out=dojoOriginalMixedFlashKey(k);dojoRecordButton(r,mode,elapsed);return out}return dojoOriginalMixedFlashKey(k)};
+function dojoHistoryPage(){
+ let h=dojoStore.get('history',[]);
+ app.innerHTML=`<section class="panel"><div class="inline"><button id="hBack">← ホーム</button><h1>練習履歴</h1></div><label class="field">モードで絞り込み<select id="hFilter"><option value="all">すべて</option>${dojoModeDefs.map(m=>`<option value="${m[0]}">${m[1]}</option>`).join('')}<option value="random">ランダムチャレンジ</option></select></label><div id="hList"></div><div class="actions"><button id="hDeleteAll">履歴をすべて削除</button></div></section>`;
+ function draw(){const f=$('#hFilter').value,list=h.filter(x=>f==='all'||x.mode===f);$('#hList').innerHTML=list.map(x=>`<div class="dojo-history-item"><strong>${esc((dojoModeDefs.find(m=>m[0]===x.mode)||[])[1]|| (x.mode==='random'?'ランダムチャレンジ':x.mode))} · ${new Date(x.date).toLocaleString('ja-JP')}</strong><p>${x.correct}/${x.total}問正解 · ${x.accuracy}% · ${formatElapsed(x.elapsed)}</p><div class="actions"><button data-detail="${x.id}">詳細</button><button data-del="${x.id}">この記録を削除</button></div></div>`).join('')||'<p class="muted">保存された履歴はありません。</p>';
+ $$('[data-detail]').forEach(b=>b.onclick=()=>{const x=h.find(y=>y.id===Number(b.dataset.detail));if(x)alert(`モード：${(dojoModeDefs.find(m=>m[0]===x.mode)||[])[1]||x.mode}\n日時：${new Date(x.date).toLocaleString('ja-JP')}\n時間：${formatElapsed(x.elapsed)}\n正解：${x.correct}/${x.total}\n正答率：${x.accuracy}%\n難易度：${x.difficulty||'—'}\n設定：${JSON.stringify(x.settings)}`)});
+ $$('[data-del]').forEach(b=>b.onclick=()=>{h=h.filter(x=>x.id!==Number(b.dataset.del));dojoStore.set('history',h);draw()});
  }
- for(const [k,v] of Object.entries(c))root.style.setProperty('--'+k,v);
- root.style.setProperty('--line',c.panel2);
- root.style.setProperty('--input',mode==='light'?'#ffffff':c.bg);
- root.style.setProperty('--accentText',dojoHexText(c.accent));
- root.style.colorScheme=mode;
- root.style.fontSize=({small:'14px',medium:'16px',large:'18px'}[a.font]||'16px');
- const gradDir=({horizontal:'90deg',vertical:'180deg',diagonal:'135deg'}[a.gradDirection]||'135deg');
- const presetGrad={'Electric Dream':['#18d9e8','#4268ff','#8d45d8'],Sunset:['#ff9c55','#f05a83','#8f3c73'],Aurora:['#147d80','#25b878','#9be36c']}[a.theme||'Blue'];
- const customGrad=a.gradient?[a.gradStart,...(a.gradUseMid!==false?[a.gradMid]:[]),a.gradEnd].filter(x=>/^#[0-9a-f]{6}$/i.test(x||'')):null;
- const grad=customGrad?.length>=2?customGrad:presetGrad;
- const gradCss=grad?`linear-gradient(${gradDir},${grad.join(',')})`:'';
- const overlay=a.overlay||'rgba(0,0,0,.35)';
- document.body.style.backgroundImage=a.background?`${gradCss?gradCss+',':''}linear-gradient(${overlay},${overlay}),url(${a.background})`:gradCss;
- document.body.style.backgroundColor=c.bg;
- document.body.style.backgroundSize='cover';document.body.style.backgroundAttachment='fixed';
- document.body.style.backgroundPosition='center';document.body.style.backgroundRepeat='no-repeat';
- document.body.dataset.density=a.density||'standard';document.body.dataset.radius=a.radius||'medium';
- document.body.dataset.glow=a.glow||'none';document.body.dataset.anim=a.anim||'standard';
- theme=mode;document.documentElement.dataset.theme=mode;localStorage.setItem('ansan_theme',mode);
- if($('#themeToggle'))$('#themeToggle').textContent=mode==='dark'?'☀ ライト':'☾ ダーク';
+ $('#hFilter').onchange=draw;$('#hBack').onclick=home;$('#hDeleteAll').onclick=()=>{if(confirm('練習履歴をすべて削除します。よろしいですか？')){h=[];dojoStore.set('history',h);draw()}};draw();
 }
-$('#themeToggle').onclick=()=>{let a=dojoStore.get('appearance',{});a.mode=(a.mode||theme)==='dark'?'light':'dark';dojoStore.set('appearance',a);dojoSetTheme()};
-function dojoAppearancePage(){
- clearRun();
- let a=dojoStore.get('appearance',{theme:'Blue',mode:theme||'dark',font:'medium',density:'standard',radius:'medium',anim:'standard',glow:'none'});
- const colors=['Blue','Fire','Purple','Teal','Lime','Electric Dream','Sunset','Aurora'];
- const palette=dojoPalette(a.theme||'Blue',a.mode||theme||'dark');
- const oldCustom=a.custom||{};
- // Ignore the former hard-coded placeholder palette; preserve genuinely customized legacy colors.
- const legacyPlaceholder=Object.keys(oldCustom).length>0&&Object.values(oldCustom).every(v=>String(v).toLowerCase()==='#334455');
- const customValues={...palette,...(legacyPlaceholder?{}:oldCustom)};
- // Migrate the former "line" field to the new "main surface" field.
- if(!legacyPlaceholder&&oldCustom.panel2===undefined&&oldCustom.line)customValues.panel2=oldCustom.line;
- app.innerHTML=`<section class="panel">
- <div class="inline"><button id="dBack">← 戻る</button><h1>外観設定</h1></div>
- <h2>テーマ</h2><div class="dojo-themes">${colors.map(x=>`<button type="button" data-dtheme="${x}" class="${a.theme===x?'primary':''}">${x}</button>`).join('')}</div>
- <h2>表示モード</h2><select id="dMode"><option value="dark">ダーク</option><option value="light">ライト</option></select>
- <h2>カスタムカラー</h2>
- <label class="check"><input type="checkbox" id="dCustomEnabled">カスタムカラーを使用する</label>
- <p class="setting-note">OFFなら選択したテーマの配色が使われます。ONにすると下の6色で上書きします。</p>
- <div class="dojo-colors">
- <label>背景<input type="color" data-color="bg"></label>
- <label>カード<input type="color" data-color="panel"></label>
- <label>メイン<input type="color" data-color="panel2"></label>
- <label>アクセント<input type="color" data-color="accent"></label>
- <label>文字<input type="color" data-color="text"></label>
- <label>補助文字<input type="color" data-color="muted"></label>
- </div>
- <h2>カスタムグラデーション</h2>
- <label class="check"><input type="checkbox" id="dGradient">カスタムグラデーションを使う</label>
- <label class="check"><input type="checkbox" id="dGradUseMid" checked>中間色を使う</label>
- <div class="dojo-colors">
- <label>開始色<input type="color" id="dGradStart" value="#173a75"></label>
- <label>中間色<input type="color" id="dGradMid" value="#513d91"></label>
- <label>終了色<input type="color" id="dGradEnd" value="#18a6a6"></label>
- </div>
- <select id="dGradDirection"><option value="horizontal">横方向</option><option value="vertical">縦方向</option><option value="diagonal">斜め方向</option></select>
- <h2>文字サイズ</h2><select id="dFont"><option value="small">小</option><option value="medium">標準</option><option value="large">大</option></select>
- <h2>表示密度</h2><select id="dDensity"><option value="compact">コンパクト</option><option value="standard">標準</option><option value="spacious">ゆったり</option></select>
- <h2>角丸</h2><select id="dRadius"><option value="small">小</option><option value="medium">標準</option><option value="large">大</option></select>
- <h2>アニメーション</h2><select id="dAnim"><option value="none">なし</option><option value="standard">標準</option><option value="smooth">滑らか</option></select>
- <h2>光彩効果</h2><select id="dGlow"><option value="none">なし</option><option value="weak">弱</option><option value="strong">強</option></select>
- <h2>背景画像</h2><input type="file" id="dBgFile" accept="image/*">
- <p class="setting-note">画像は全画面に固定表示されます。文字の読みやすさを保つため暗いオーバーレイを重ねます。</p>
- <button type="button" id="dBgRemove">背景画像を削除</button>
- <div class="actions"><button class="primary" id="dSave">設定を保存</button><button id="dReset">外観設定をリセット</button></div>
- </section>`;
- $('#dBack').onclick=home;
- $('#dMode').value=a.mode||theme||'dark';
- $('#dFont').value=a.font||'medium';$('#dDensity').value=a.density||'standard';
- $('#dRadius').value=a.radius||'medium';$('#dAnim').value=a.anim||'standard';$('#dGlow').value=a.glow||'none';
- $('#dCustomEnabled').checked=!!a.customEnabled;
- $('#dGradient').checked=!!a.gradient;$('#dGradUseMid').checked=a.gradUseMid!==false;
- $('#dGradStart').value=a.gradStart||'#173a75';$('#dGradMid').value=a.gradMid||'#513d91';
- $('#dGradEnd').value=a.gradEnd||'#18a6a6';$('#dGradDirection').value=a.gradDirection||'diagonal';
- $$('[data-color]').forEach(x=>x.value=customValues[x.dataset.color]||palette[x.dataset.color]);
- $$('[data-dtheme]').forEach(b=>b.onclick=()=>{
-  a.theme=b.dataset.dtheme;
-  $$('[data-dtheme]').forEach(x=>x.classList.toggle('primary',x===b));
-  if(!$('#dCustomEnabled').checked){
-   const next=dojoPalette(a.theme,$('#dMode').value);
-   $$('[data-color]').forEach(x=>x.value=next[x.dataset.color]);
-  }
- });
- $('#dMode').onchange=()=>{
-  if(!$('#dCustomEnabled').checked){
-   const next=dojoPalette(a.theme,$('#dMode').value);
-   $$('[data-color]').forEach(x=>x.value=next[x.dataset.color]);
-  }
- };
- $('#dBgFile').onchange=async e=>{
-  const f=e.target.files?.[0];if(!f)return;
-  try{
-   const data=await new Promise((resolve,reject)=>{
-    const im=new Image(),url=URL.createObjectURL(f);
-    im.onload=()=>{const cv=document.createElement('canvas'),scale=Math.min(1,1600/Math.max(im.width,im.height));
-     cv.width=Math.round(im.width*scale);cv.height=Math.round(im.height*scale);
-     cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(url);
-     resolve(cv.toDataURL('image/jpeg',.72));};
-    im.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('画像を読み込めませんでした。'));};im.src=url;
-   });
-   a.background=data;
-  }catch(err){alert(err.message||'画像を読み込めませんでした。');}
- };
- $('#dBgRemove').onclick=()=>{a.background='';$('#dBgFile').value='';};
- $('#dSave').onclick=()=>{
-  a.mode=$('#dMode').value;a.font=$('#dFont').value;a.density=$('#dDensity').value;
-  a.radius=$('#dRadius').value;a.anim=$('#dAnim').value;a.glow=$('#dGlow').value;
-  a.customEnabled=$('#dCustomEnabled').checked;
-  a.custom={};$$('[data-color]').forEach(x=>a.custom[x.dataset.color]=x.value);
-  a.gradient=$('#dGradient').checked;a.gradUseMid=$('#dGradUseMid').checked;
-  a.gradStart=$('#dGradStart').value;a.gradMid=$('#dGradMid').value;
-  a.gradEnd=$('#dGradEnd').value;a.gradDirection=$('#dGradDirection').value;
-  dojoStore.set('appearance',a);dojoSetTheme();alert('外観設定を保存しました。');
- };
- $('#dReset').onclick=()=>{
-  if(!confirm('外観設定だけを初期状態に戻します。よろしいですか？'))return;
-  localStorage.removeItem('ansan_appearance');dojoSetTheme();dojoAppearancePage();
- };
-}
-function dojoProfilePage(){clearRun();let p=dojoStore.get('profile',{nickname:'暗算修行者',image:''}),s=dojoState(),un=dojoUnlocks(),lv=level(),progress=points%1000,titleCount=Object.keys(dojoTitles).filter(x=>Number(x)<=lv).length+(lv>=100?Math.floor((lv-100)/50)+1:0),latest=dojoAchievements.find(a=>a.id===un[un.length-1]);app.innerHTML=`<section class="panel"><div class="inline"><button id="pBack">← ホーム</button><h1>プロフィール</h1></div><div class="dojo-profile">${p.image?`<img src="${p.image}" alt="プロフィール画像">`:'<div class="dojo-avatar">道</div>'}<div><h2>${esc(p.nickname)}</h2><div class="muted">${dojoTitle(lv)} · ${lv} Lv.</div></div></div><div class="bigpoints">${points.toLocaleString()} pt</div><div class="pointbar"><div style="width:${progress/10}%"></div></div><p>${progress} / 1,000 pt（次のレベルまで${1000-progress} pt）</p><div class="fieldgrid"><div>累計練習回数<strong class="bigpoints">${s.sessions}</strong></div><div>累計練習時間<strong class="bigpoints">${formatElapsed(s.seconds)}</strong></div><div>完了問題数<strong class="bigpoints">${s.problems}</strong></div><div>獲得称号数<strong class="bigpoints">${titleCount}</strong></div><div>獲得実績<strong class="bigpoints">${un.length}/58</strong></div><div>最新の実績<strong>${latest?esc(latest.name):'まだありません'}</strong></div><div>現在の称号<strong>${dojoTitle(lv)}</strong></div><div>肩書き<strong>${esc(p.prefix||'駆け出しの')}${esc(p.suffix||'挑戦者')}</strong></div></div><div class="actions"><button id="pEdit">プロフィール編集</button><button id="pAch">実績一覧</button><button id="pHist">練習履歴</button><button id="pTitles">称号一覧</button><button id="pAppearance">外観設定</button></div></section>`;$('#pBack').onclick=home;$('#pEdit').onclick=dojoEditProfile;$('#pAch').onclick=dojoAchievementsPage;$('#pHist').onclick=dojoHistoryPage;$('#pTitles').onclick=dojoTitlesPage;$('#pAppearance').onclick=dojoAppearancePage}
-function dojoEditProfile(){let p=dojoStore.get('profile',{nickname:'暗算修行者',image:''}),un=dojoUnlocks(),pre=dojoAchievements.filter(a=>a.slot==='prefix'&&un.includes(a.id)),suf=dojoAchievements.filter(a=>a.slot==='suffix'&&un.includes(a.id));let prefixes=[...new Set(['駆け出しの',...pre.map(a=>a.word)])],suffixes=[...new Set(['挑戦者',...suf.map(a=>a.word)])];app.innerHTML=`<section class="panel"><h1>プロフィール編集</h1><label class="field">ニックネーム（12文字以内）<input id="pNick" maxlength="12" value="${esc(p.nickname)}"></label><label class="field">プロフィール画像<input id="pImage" type="file" accept="image/*"></label><h2>肩書き・前半</h2><select id="pPrefix">${prefixes.map(w=>`<option>${esc(w)}</option>`).join('')}</select><h2>肩書き・後半</h2><select id="pSuffix">${suffixes.map(w=>`<option>${esc(w)}</option>`).join('')}</select><p class="muted">${esc(p.prefix||'駆け出しの')}${esc(p.suffix||'挑戦者')}</p><div class="actions"><button class="primary" id="pSave">保存</button><button id="pCancel">戻る</button></div></section>`;$('#pPrefix').value=p.prefix||'駆け出しの';$('#pSuffix').value=p.suffix||'挑戦者';let image=p.image;$('#pImage').onchange=async e=>{let f=e.target.files?.[0];if(!f)return;image=await new Promise((resolve,reject)=>{let im=new Image(),url=URL.createObjectURL(f);im.onload=()=>{let c=document.createElement('canvas'),z=Math.min(1,500/Math.max(im.width,im.height));c.width=im.width*z;c.height=im.height*z;c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);resolve(c.toDataURL('image/jpeg',.8))};im.onerror=reject;im.src=url})};$('#pSave').onclick=()=>{let nick=$('#pNick').value.trim();if(!nick){alert('ニックネームを入力してください');return}dojoStore.set('profile',{nickname:nick,image,prefix:$('#pPrefix').value,suffix:$('#pSuffix').value});dojoProfilePage()};$('#pCancel').onclick=dojoProfilePage}
-function dojoAchievementsPage(){clearRun();let s=dojoState(),un=dojoUnlocks(),cats=['継続系','モード系','精度系','挑戦者系'];app.innerHTML=`<section class="panel"><div class="inline"><button id="aBack">← プロフィール</button><h1>実績一覧</h1><span class="pill">${un.length}/58 達成</span></div>${cats.map(c=>`<h2>${c}</h2>${dojoAchievements.filter(a=>a.cat===c).map(a=>{let p=Math.min(dojoProgress(a,s),a.goal),done=un.includes(a.id);return `<div class="dojo-ach ${done?'done':''}"><div class="inline" style="justify-content:space-between"><strong>${esc(a.name)}</strong><span>${done?'達成済み':'未達成'}</span></div><p>${esc(a.desc)}</p><div class="dojo-meter"><span style="width:${Math.min(100,p/a.goal*100)}%"></span></div><small>${p.toLocaleString()} / ${a.goal.toLocaleString()} · 解放ワード：${esc(a.word)}</small></div>`}).join('')}`).join('')}</section>`;$('#aBack').onclick=dojoProfilePage}
-function dojoTitlesPage(){let lv=level();app.innerHTML=`<section class="panel"><div class="inline"><button id="tBack">← プロフィール</button><h1>称号一覧</h1></div>${Object.entries(dojoTitles).map(([l,t])=>`<div class="dojo-ach ${lv>=Number(l)?'done':''}"><strong>Lv.${l}　${t}</strong><span>${lv>=Number(l)?'獲得済み':'未獲得'}</span></div>`).join('')}<div class="dojo-ach ${lv>=100?'done':''}"><strong>Lv.100以降　マスター段位</strong><span>${lv>=100?dojoTitle(lv):'未獲得'}</span></div></section>`;$('#tBack').onclick=dojoProfilePage}
-function dojoHistoryPage(){let h=dojoStore.get('history',[]);app.innerHTML=`<section class="panel"><div class="inline"><button id="hBack">← プロフィール</button><h1>練習履歴</h1></div><label class="field">モードで絞り込み<select id="hFilter"><option value="all">すべて</option>${dojoModeDefs.map(m=>`<option value="${m[0]}">${m[1]}</option>`).join('')}<option value="random">Random Challenge</option></select></label><div id="hList"></div><div class="actions"><button id="hDeleteAll">履歴をすべて削除</button></div></section>`;function draw(){let f=$('#hFilter').value,list=h.filter(x=>f==='all'||x.mode===f);$('#hList').innerHTML=list.map(x=>`<div class="dojo-ach"><strong>${esc(x.mode)} · ${new Date(x.date).toLocaleString('ja-JP')}</strong><p>${x.correct}/${x.total}問正解 · ${x.accuracy}% · ${formatElapsed(x.elapsed)}</p><div class="actions"><button data-detail="${x.id}">詳細</button><button data-del="${x.id}">この記録を削除</button></div></div>`).join('')||'<p class="muted">保存された履歴はありません。</p>';$$('[data-detail]').forEach(b=>b.onclick=()=>{let x=h.find(y=>y.id===Number(b.dataset.detail));if(x)alert(`モード：${x.mode}\n日時：${new Date(x.date).toLocaleString('ja-JP')}\n時間：${formatElapsed(x.elapsed)}\n正解：${x.correct}/${x.total}\n正答率：${x.accuracy}%\n難易度：${x.difficulty||'—'}\n設定：${JSON.stringify(x.settings)}`)});$$('[data-del]').forEach(b=>b.onclick=()=>{h=h.filter(x=>x.id!==Number(b.dataset.del));dojoStore.set('history',h);draw()})}$('#hFilter').onchange=draw;$('#hBack').onclick=dojoProfilePage;$('#hDeleteAll').onclick=()=>{if(confirm('練習履歴をすべて削除します。よろしいですか？')){h=[];dojoStore.set('history',h);draw()}};draw()}
-const dojoBaseHome=home;home=function(){dojoBaseHome();const box=$('.homegrid');if(box&&!$('#dojoProfileBtn')){box.insertAdjacentHTML('beforeend','<button class="mode" id="dojoProfileBtn">プロフィール<span>レベル・実績・肩書き</span></button><button class="mode" id="dojoAppearanceBtn">外観設定<span>テーマ・背景・表示設定</span></button>');$('#dojoProfileBtn').onclick=dojoProfilePage;$('#dojoAppearanceBtn').onclick=dojoAppearancePage}const brand=$('.brand');if(brand)brand.textContent='暗トレ道場';const sub=$('.sub');if(sub)sub.textContent='努力を裏切るな。';};
-const dojoBaseTransfer=transferPage;transferPage=function(){dojoBaseTransfer();};
-// Apply density/radius/glow/animation styles without changing practice logic.
-const dojoExtraStyle=document.createElement('style');dojoExtraStyle.textContent=`.dojo-overlay{position:fixed;inset:0;z-index:9999;background:#050914d9;display:grid;place-items:center;padding:20px}.dojo-pop{text-align:center;width:min(480px,100%);animation:dojoPop .45s ease-out}.dojo-spark{color:#ffd76b;font-weight:900;letter-spacing:.12em}.dojo-word{font-size:30px;font-weight:900;color:var(--accent);padding:15px}.dojo-themes{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:10px 0 20px}.dojo-colors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dojo-colors label{display:flex;align-items:center;justify-content:space-between;gap:8px}.dojo-profile{display:flex;align-items:center;gap:15px;margin:18px 0}.dojo-profile img,.dojo-avatar{width:76px;height:76px;border-radius:50%;object-fit:cover;background:var(--panel2);display:grid;place-items:center;font-size:30px;font-weight:900}.dojo-ach{padding:13px;margin:10px 0;border:1px solid var(--line);border-radius:13px;background:var(--panel2)}.dojo-ach.done{border-color:var(--good);background:color-mix(in srgb,var(--good) 16%,var(--panel))}.dojo-ach p{margin:7px 0;color:var(--muted)}.dojo-ach small{color:var(--muted)}.dojo-meter{height:7px;background:var(--bg);border-radius:20px;overflow:hidden;margin:9px 0}.dojo-meter span{display:block;height:100%;background:var(--accent)}body[data-radius="small"] .panel,body[data-radius="small"] button{border-radius:7px}body[data-radius="large"] .panel,body[data-radius="large"] button{border-radius:24px}body[data-density="compact"] .panel{padding:11px;margin:8px 0}body[data-density="spacious"] .panel{padding:26px;margin:18px 0}body[data-glow="weak"] .primary{box-shadow:0 0 10px var(--accent)}body[data-glow="strong"] .primary{box-shadow:0 0 22px var(--accent)}body[data-anim="none"] *,body[data-anim="none"] *:before,body[data-anim="none"] *:after{animation:none!important;transition:none!important}@keyframes dojoPop{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}@media(max-width:520px){.dojo-colors{grid-template-columns:1fr}}`;document.head.append(dojoExtraStyle);
+function dojoSetTheme(){const a=dojoStore.get('appearance',{}),t=a.theme||'Blue';const themes={Blue:['#10213b','#1b2f4d','#365d91','#76a9ff','#f4f7fb','#aab7c9'],Fire:['#17120f','#2a211b','#5b3827','#ff9a45','#fff4e9','#c8b8aa'],Purple:['#21172d','#342343','#67427e','#d68be8','#fff5ff','#c7b2ce'],Teal:['#102a2a','#193d3b','#28635e','#65c9b8','#effffc','#a8c9c4'],Lime:['#171d10','#29351b','#465d2b','#b8e45d','#f7ffe9','#c0cba9'],'Electric Dream':['#101b3d','#1d2c59','#3c4f91','#56d8ef','#f3f8ff','#b7c9e7'],Sunset:['#321d28','#4d2b38','#8d4850','#ffad7a','#fff5ee','#e5c6c1'],Aurora:['#102b31','#194448','#26726b','#70e0b2','#effff8','#b3d9ce']};let c=themes[t]||themes.Blue;let root=document.documentElement;if((a.mode||theme)==='light'){c=['#f2f5fa','#ffffff','#e8eef7',c[3],'#172235','#5d6b80']}root.style.setProperty('--bg',c[0]);root.style.setProperty('--panel',c[1]);root.style.setProperty('--panel2',c[2]);root.style.setProperty('--line',c[2]);root.style.setProperty('--accent',c[3]);root.style.setProperty('--text',c[4]);root.style.setProperty('--muted',c[5]);root.style.setProperty('--accentText','#07131f');if(a.custom){for(const [k,v] of Object.entries(a.custom))if(v&&/^#[0-9a-f]{6}$/i.test(v))root.style.setProperty('--'+k,v)}root.style.fontSize=({small:'14px',medium:'16px',large:'18px'}[a.font]||'16px');let gradDir=({horizontal:'90deg',vertical:'180deg',diagonal:'135deg'}[a.gradDirection]||'135deg');let presetGrad={'Electric Dream':['#18d9e8','#4268ff','#8d45d8'],'Sunset':['#ff9c55','#f05a83','#8f3c73'],'Aurora':['#147d80','#25b878','#9be36c']}[t];let grad=a.gradient?[a.gradStart,...(a.gradUseMid!==false?[a.gradMid]:[]),a.gradEnd]:presetGrad;let gradCss=grad?`linear-gradient(${gradDir},${grad.join(',')})`:'';document.body.style.backgroundImage=a.background?`${gradCss?gradCss+',':''}linear-gradient(${a.overlay||'rgba(0,0,0,.35)'},${a.overlay||'rgba(0,0,0,.35)'}),url(${a.background})`:gradCss;document.body.style.backgroundSize='cover';document.body.style.backgroundAttachment='fixed';document.body.style.backgroundPosition='center';document.body.style.backgroundRepeat='no-repeat';document.body.dataset.density=a.density||'standard';document.body.dataset.radius=a.radius||'medium';document.body.dataset.glow=a.glow||'none';document.body.dataset.anim=a.anim||'standard';theme=a.mode||'dark';document.documentElement.dataset.theme=theme;localStorage.setItem('ansan_theme',theme);if($('#themeToggle'))$('#themeToggle').textContent=theme==='dark'?'☀ ライト':'☾ ダーク'}
+function dojoAppearancePage(){clearRun();let a=dojoStore.get('appearance',{theme:'Blue',mode:theme,font:'medium',density:'standard',radius:'medium',anim:'standard',glow:'none'});const colors=['Blue','Fire','Purple','Teal','Lime','Electric Dream','Sunset','Aurora'];app.innerHTML=`<section class="panel"><div class="inline"><button id="dBack">← 戻る</button><h1>外観設定</h1></div><h2>テーマ</h2><div class="dojo-themes">${colors.map(x=>`<button data-dtheme="${x}" class="${a.theme===x?'primary':''}">${x}</button>`).join('')}</div><h2>表示モード</h2><select id="dMode"><option value="dark">ダーク</option><option value="light">ライト</option></select><h2>カスタムグラデーション</h2><label class="check"><input type="checkbox" id="dGradient">グラデーションを使う</label><label class="check"><input type="checkbox" id="dGradUseMid" checked>中間色を使う</label><div class="dojo-colors"><label>開始色<input type="color" id="dGradStart" value="#173a75"></label><label>中間色（任意）<input type="color" id="dGradMid" value="#513d91"></label><label>終了色<input type="color" id="dGradEnd" value="#18a6a6"></label></div><select id="dGradDirection"><option value="horizontal">横方向</option><option value="vertical">縦方向</option><option value="diagonal">斜め方向</option></select><h2>文字サイズ</h2><select id="dFont"><option value="small">小</option><option value="medium">標準</option><option value="large">大</option></select><h2>表示密度</h2><select id="dDensity"><option value="compact">コンパクト</option><option value="standard">標準</option><option value="spacious">ゆったり</option></select><h2>角丸</h2><select id="dRadius"><option value="small">小</option><option value="medium">標準</option><option value="large">大</option></select><h2>アニメーション</h2><select id="dAnim"><option value="none">なし</option><option value="standard">標準</option><option value="smooth">滑らか</option></select><h2>光彩効果</h2><select id="dGlow"><option value="none">なし</option><option value="weak">弱</option><option value="strong">強</option></select><h2>背景画像</h2><input type="file" id="dBgFile" accept="image/*"><p class="setting-note">画像は全画面に固定表示されます。文字の読みやすさを保つため暗いオーバーレイを重ねます。</p><button id="dBgRemove">背景画像を削除</button><h2>カスタムカラー</h2><div class="dojo-colors">${[['bg','背景'],['panel','カード'],['accent','メイン'],['line','アクセント'],['text','文字'],['muted','補助文字']].map(([k,n])=>`<label>${n}<input type="color" data-color="${k}" value="${a.custom?.[k]||{Blue:{bg:'#10213b',panel:'#1b2f4d',accent:'#76a9ff',line:'#365d91',text:'#f4f7fb',muted:'#aab7c9'},Fire:{bg:'#17120f',panel:'#2a211b',accent:'#ff9a45',line:'#5b3827',text:'#fff4e9',muted:'#c8b8aa'},Purple:{bg:'#21172d',panel:'#342343',accent:'#d68be8',line:'#67427e',text:'#fff5ff',muted:'#c7b2ce'},Teal:{bg:'#102a2a',panel:'#193d3b',accent:'#65c9b8',line:'#28635e',text:'#effffc',muted:'#a8c9c4'},Lime:{bg:'#171d10',panel:'#29351b',accent:'#b8e45d',line:'#465d2b',text:'#f7ffe9',muted:'#c0cba9'},'Electric Dream':{bg:'#101b3d',panel:'#1d2c59',accent:'#56d8ef',line:'#3c4f91',text:'#f3f8ff',muted:'#b7c9e7'},Sunset:{bg:'#321d28',panel:'#4d2b38',accent:'#ffad7a',line:'#8d4850',text:'#fff5ee',muted:'#e5c6c1'},Aurora:{bg:'#102b31',panel:'#194448',accent:'#70e0b2',line:'#26726b',text:'#effff8',muted:'#b3d9ce'}}[a.theme||'Blue'][k]}"></label>`).join('')}</div><div class="actions"><button class="primary" id="dSave">設定を保存</button><button id="dReset">外観設定をリセット</button></div></section>`;$('#dBack').onclick=home;$('#dMode').value=a.mode||'dark';$('#dFont').value=a.font||'medium';$('#dDensity').value=a.density||'standard';$('#dRadius').value=a.radius||'medium';$('#dAnim').value=a.anim||'standard';$('#dGlow').value=a.glow||'none';$('#dGradient').checked=!!a.gradient;$('#dGradUseMid').checked=a.gradUseMid!==false;$('#dGradStart').value=a.gradStart||'#173a75';$('#dGradMid').value=a.gradMid||'#513d91';$('#dGradEnd').value=a.gradEnd||'#18a6a6';$('#dGradDirection').value=a.gradDirection||'diagonal';$$('[data-dtheme]').forEach(b=>b.onclick=()=>{a.theme=b.dataset.dtheme;$$('[data-dtheme]').forEach(x=>x.classList.toggle('primary',x===b));$$('[data-color]').forEach(x=>{if(!a.custom?.[x.dataset.color])x.value={Blue:{bg:'#10213b',panel:'#1b2f4d',accent:'#76a9ff',line:'#365d91',text:'#f4f7fb',muted:'#aab7c9'},Fire:{bg:'#17120f',panel:'#2a211b',accent:'#ff9a45',line:'#5b3827',text:'#fff4e9',muted:'#c8b8aa'},Purple:{bg:'#21172d',panel:'#342343',accent:'#d68be8',line:'#67427e',text:'#fff5ff',muted:'#c7b2ce'},Teal:{bg:'#102a2a',panel:'#193d3b',accent:'#65c9b8',line:'#28635e',text:'#effffc',muted:'#a8c9c4'},Lime:{bg:'#171d10',panel:'#29351b',accent:'#b8e45d',line:'#465d2b',text:'#f7ffe9',muted:'#c0cba9'},'Electric Dream':{bg:'#101b3d',panel:'#1d2c59',accent:'#56d8ef',line:'#3c4f91',text:'#f3f8ff',muted:'#b7c9e7'},Sunset:{bg:'#321d28',panel:'#4d2b38',accent:'#ffad7a',line:'#8d4850',text:'#fff5ee',muted:'#e5c6c1'},Aurora:{bg:'#102b31',panel:'#194448',accent:'#70e0b2',line:'#26726b',text:'#effff8',muted:'#b3d9ce'}}[a.theme][x.dataset.color]})});$$('[data-color]').forEach(x=>x.onchange=()=>{a.custom=a.custom||{};a.custom[x.dataset.color]=x.value});$('#dBgFile').onchange=async e=>{let f=e.target.files?.[0];if(!f)return;let data=await new Promise((resolve,reject)=>{let im=new Image(),url=URL.createObjectURL(f);im.onload=()=>{let cv=document.createElement('canvas'),scale=Math.min(1,1600/Math.max(im.width,im.height));cv.width=im.width*scale;cv.height=im.height*scale;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(url);resolve(cv.toDataURL('image/jpeg',.72))};im.onerror=reject;im.src=url});a.background=data;};$('#dBgRemove').onclick=()=>{a.background='';};$('#dSave').onclick=()=>{a.mode=$('#dMode').value;a.font=$('#dFont').value;a.density=$('#dDensity').value;a.radius=$('#dRadius').value;a.anim=$('#dAnim').value;a.glow=$('#dGlow').value;a.gradient=$('#dGradient').checked;a.gradUseMid=$('#dGradUseMid').checked;a.gradStart=$('#dGradStart').value;a.gradMid=$('#dGradMid').value;a.gradEnd=$('#dGradEnd').value;a.gradDirection=$('#dGradDirection').value;dojoStore.set('appearance',a);dojoSetTheme();alert('外観設定を保存しました。')};$('#dReset').onclick=()=>{if(!confirm('外観設定だけを初期状態に戻します。よろしいですか？'))return;localStorage.removeItem('ansan_appearance');dojoSetTheme();dojoAppearancePage()}}
+const dojoBaseHome=home;
+home=function(){dojoBaseHome();const box=$('.homegrid');if(box&&!$('#dojoHistoryBtn')){box.insertAdjacentHTML('beforeend','<button class="mode" id="dojoHistoryBtn">練習履歴<span>保存した記録を確認</span></button><button class="mode" id="dojoAppearanceBtn">外観設定<span>テーマ・背景・表示設定</span></button>');$('#dojoHistoryBtn').onclick=dojoHistoryPage;$('#dojoAppearanceBtn').onclick=dojoAppearancePage}const brand=$('.brand');if(brand)brand.textContent='暗トレ道場';const sub=$('.sub');if(sub)sub.textContent='努力を裏切るな。';};
+const dojoExtraStyle=document.createElement('style');dojoExtraStyle.textContent=`.dojo-themes{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:10px 0 20px}.dojo-colors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dojo-colors label{display:flex;align-items:center;justify-content:space-between;gap:8px}.dojo-history-item{padding:13px;margin:10px 0;border:1px solid var(--line);border-radius:13px;background:var(--panel2)}.dojo-history-item p{margin:7px 0;color:var(--muted)}body[data-radius="small"] .panel,body[data-radius="small"] button{border-radius:7px}body[data-radius="large"] .panel,body[data-radius="large"] button{border-radius:24px}body[data-density="compact"] .panel{padding:11px;margin:8px 0}body[data-density="spacious"] .panel{padding:26px;margin:18px 0}body[data-glow="weak"] .primary{box-shadow:0 0 10px var(--accent)}body[data-glow="strong"] .primary{box-shadow:0 0 22px var(--accent)}body[data-anim="none"] *,body[data-anim="none"] *:before,body[data-anim="none"] *:after{animation:none!important;transition:none!important}@media(max-width:520px){.dojo-colors{grid-template-columns:1fr}}`;
+document.head.append(dojoExtraStyle);
 dojoSetTheme();
 
 home();
