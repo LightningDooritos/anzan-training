@@ -527,7 +527,7 @@ function randomConfigFor(mode,diff){
  if(mode==='prime'){const ls=[[1,2],[3],[4],[5,6],[7]][diff];c.level=ls[randInt(0,ls.length-1)]}
  return c;
 }
-function startRandomChallenge(_mode,diff){
+function startRandomChallenge(_mode,diff,noMiss=false){
  const modesList=['mitori','mul','div','sqrt','cbrt','percent','flash','prime','rem','gcd','lcm','base','mixedFlash'];
  const count=[10,10,15,15,20][diff],items=[];
  try{
@@ -542,7 +542,7 @@ function startRandomChallenge(_mode,diff){
   }
  }catch(e){alert(e.message);return}
  currentMode='random';cfg={type:'count',count,randomChallenge:true,challengeName:['Beginner','Intermediate','Advanced','Expert','Lunatic'][diff]};
- run={items,index:0,correct:0,answered:0,started:Date.now(),remaining:0,history:[],randomChallenge:true,randomMixed:true,noMiss:false};
+ run={items,index:0,correct:0,answered:0,started:Date.now(),remaining:0,history:[],randomChallenge:true,randomMixed:true,noMiss:!!noMiss};
  randomChallengeShow();
 }
 function randomChallengeShow(){
@@ -796,6 +796,101 @@ home=function(){dojoBaseHome();const box=$('.homegrid');if(box&&!$('#dojoHistory
 const dojoExtraStyle=document.createElement('style');dojoExtraStyle.textContent=`.dojo-themes{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:10px 0 20px}.dojo-colors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dojo-colors label{display:flex;align-items:center;justify-content:space-between;gap:8px}.dojo-history-item{padding:13px;margin:10px 0;border:1px solid var(--line);border-radius:13px;background:var(--panel2)}.dojo-history-item p{margin:7px 0;color:var(--muted)}body[data-radius="small"] .panel,body[data-radius="small"] button{border-radius:7px}body[data-radius="large"] .panel,body[data-radius="large"] button{border-radius:24px}body[data-density="compact"] .panel{padding:11px;margin:8px 0}body[data-density="spacious"] .panel{padding:26px;margin:18px 0}body[data-glow="weak"] .primary{box-shadow:0 0 10px var(--accent)}body[data-glow="strong"] .primary{box-shadow:0 0 22px var(--accent)}body[data-anim="none"] *,body[data-anim="none"] *:before,body[data-anim="none"] *:after{animation:none!important;transition:none!important}@media(max-width:520px){.dojo-colors{grid-template-columns:1fr}}`;
 document.head.append(dojoExtraStyle);
 dojoSetTheme();
+
+
+// ===== ノーミスモード再実装（全モード共通の最終ハンドラ） =====
+function submitAnswer(){
+ if(!run||run.locked)return;
+ if(run.randomMixed){
+  if(run.flash){randomFlashKey('決定');return}
+  if(run.prime)return;
+  const item=run.items[run.index],p=item?.problem;
+  if(!p)return;
+  const given=normalize(run.buffer||'').toUpperCase();
+  if(!given||given==='-'||given.endsWith('.'))return;
+  if(p.kind==='base'){if(given.length!==String(p.answer).length)return}
+  else {if(p.scale>0&&(!given.includes('.')||given.split('.')[1].length!==p.scale))return;if(p.scale===0&&given.includes('.'))return}
+  const ok=given===String(p.answer).toUpperCase();
+  run.answered++;if(ok)run.correct++;
+  run.history.push({prompt:p.plain||p.prompt,given,answer:p.answer,ok});
+  if(!ok&&run.noMiss){finishRun(true);return}
+  randomChallengeAdvance();return;
+ }
+ const p=run.items?.[run.index];
+ if(!p)return;
+ const given=normalize(run.buffer||'');
+ if(!given||given==='-'||given.endsWith('.'))return;
+ if(p.kind==='base'){if(given.length!==String(p.answer).length)return}
+ else {if(p.scale>0&&(!given.includes('.')||given.split('.')[1].length!==p.scale))return;if(p.scale===0&&given.includes('.'))return}
+ run.locked=true;
+ const ok=given.toUpperCase()===String(p.answer).toUpperCase();
+ run.answered++;if(ok)run.correct++;
+ run.history.push({prompt:p.plain||p.prompt,given,answer:p.answer,ok});
+ if(!ok&&run.noMiss){finishRun(true);return}
+ nextQuestion(!ok);
+}
+function primeChoose(prime){
+ if(!run||!run.prime||run.locked)return;
+ const n=run.current,p=BigInt(prime);
+ if(n%p!==0n){
+  if(run.noMiss){
+   if(run.randomMixed){finishRun(true);return}
+   run.misses=(run.misses||0)+1;finishPrime(true);return;
+  }
+  run.misses=(run.misses||0)+1;
+  const st=$('#primeStatus');if(st){st.textContent='MISS';st.className='status bad'}
+  clearTimeout(missId);missId=setTimeout(()=>{const x=$('#primeStatus');if(x&&run&&run.prime){x.textContent='';x.className='status'}},500);
+  return;
+ }
+ clearTimeout(missId);missId=null;
+ run.current=n/p;run.selectedFactors.push(prime);
+ $('#primeQuestion').textContent=run.current.toString();$('#primeFactors').textContent=run.selectedFactors.join(' × ');
+ const st=$('#primeStatus');if(st){st.textContent='';st.className='status'}
+ if(run.current===1n){
+  if(run.randomMixed){
+   const item=run.items[run.index];run.answered++;run.correct++;
+   run.history.push({prompt:`素因数分解 ${item.primeData.original}`,given:run.selectedFactors.join(' × '),answer:run.selectedFactors.join(' × '),ok:true});
+   randomChallengeAdvance();return;
+  }
+  run.history.push({original:run.original.toString(),factors:[...run.selectedFactors]});run.completed++;
+  if(run.type==='count'&&run.completed>=run.count){finishPrime(false);return}
+  primeNextProblem();$('#primeQuestion').textContent=run.current.toString();$('#primeFactors').textContent='素数を選択';
+  $('#primeProgress').textContent=run.type==='count'?`完了 ${run.completed} / ${run.count}`:`完了 ${run.completed} 問`;
+ }
+}
+function randomFlashKey(k){
+ if(!run?.randomMixed||!run.flash||run.stage!=='answer')return;
+ if(k==='決定'){
+  if(!run.buffer||run.buffer==='-')return;
+  const item=run.items[run.index],ok=run.buffer===item.flashData.answer;
+  run.answered++;if(ok)run.correct++;
+  run.history.push({prompt:item.randomType==='flash'?`フラッシュ暗算（${item.c.mouths}口）`:`混合フラッシュ暗算（${item.c.mouths}口）`,given:run.buffer,answer:item.flashData.answer,ok});
+  if(!ok&&run.noMiss){finishRun(true);return}
+  randomChallengeAdvance();return;
+ }
+ if(k==='C')run.buffer='';
+ else if(k==='⌫')run.buffer=run.buffer.slice(0,-1);
+ else if((k==='−'||k==='-')&&!run.buffer)run.buffer='-';
+ else if(/^\d$/.test(k)&&run.buffer.replace('-','').length<12)run.buffer+=k;
+ renderBuffer();
+}
+const dojoFlashKeyBeforeNoMiss=flashKey;
+function flashKey(k,f){
+ if(!run?.flash||run.stage!=='answer'||k!=='決定'||!run.buffer||!run.noMiss){dojoFlashKeyBeforeNoMiss(k,f);return}
+ f=f||run.flashData;
+ const ok=run.buffer===f.answer,earned=ok?20:0,leveled=awardPoints(earned);
+ run=null;clearTimeout(timerId);
+ app.innerHTML=`<section class="panel"><h1>${ok?'○':'MISS'}</h1><p class="${ok?'ok':'ng'}" style="text-align:center;font-weight:850">${ok?'ノーミス達成！':'ノーミス失敗'}</p><p class="muted" style="text-align:center">正解：${f.answer} · +${earned} pt</p>${leveled?`<p class="ok">LEVEL UP！ Lv.${level()}</p>`:''}<div class="actions"><button class="primary" id="homeAfterFlash">ホームに戻る</button><button id="backSettings">設定に戻る</button></div></section>`;
+ $('#backSettings').onclick=()=>cfg.randomChallenge?settings('random'):settings('flash',true);$('#homeAfterFlash').onclick=home;
+}
+const dojoMixedFlashKeyBeforeNoMiss=mixedFlashKey;
+function mixedFlashKey(k){
+ if(!run||run.stage!=='answer'||k!=='決定'||!run.buffer||!run.noMiss){dojoMixedFlashKeyBeforeNoMiss(k);return}
+ const f=run.flashData,ok=run.buffer===f.answer,earned=ok?20:0,leveled=awardPoints(earned);
+ run=null;clearTimeout(timerId);
+ app.innerHTML=`<section class="panel"><h1>${ok?'○':'MISS'}</h1><p class="${ok?'ok':'ng'}" style="text-align:center;font-weight:850">${ok?'ノーミス達成！':'ノーミス失敗'}</p><p>正解：${f.answer} · +${earned} pt</p>${leveled?`<p class="ok">LEVEL UP！ Lv.${level()}</p>`:''}<div class="actions"><button id="h">ホームに戻る</button><button id="s">設定に戻る</button></div></section>`;
+ $('#h').onclick=home;$('#s').onclick=()=>cfg.randomChallenge?settings('random'):settings('mixedFlash',true);
+}
 
 home();
 </script></body></html>
