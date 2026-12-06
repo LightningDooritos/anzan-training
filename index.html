@@ -793,9 +793,154 @@ const dojoBaseFinishPrime=finishPrime;finishPrime=function(failed=false){const o
 // Flash-only practice results are wrapped at the answer submission point.
 let dojoFlashStarted=0;const dojoBaseStartFlash=startFlash;startFlash=function(c){dojoFlashStarted=Date.now();dojoBaseStartFlash(c)};const dojoBaseFlashAnswer=flashAnswer;flashAnswer=function(f){dojoBaseFlashAnswer(f);if(run?.flash)run.started=dojoFlashStarted};const dojoBaseStartMixed=startMixedFlash;startMixedFlash=function(c){dojoFlashStarted=Date.now();dojoBaseStartMixed(c)};const dojoBaseMixedAnswer=mixedFlashAnswer;mixedFlashAnswer=function(f){dojoBaseMixedAnswer(f);if(run?.flash)run.started=dojoFlashStarted};const dojoBaseFlashKey=flashKey;flashKey=function(k,f){if(k==='決定'&&run?.flash&&run.buffer){const ok=run.buffer=== (f||run.flashData)?.answer;const r={answered:1,correct:ok?1:0,noMiss:!!run.noMiss,started:run.started||dojoFlashStarted,history:[]};const mode=currentMode,elapsed=Math.max(0,(Date.now()-(run.started||dojoFlashStarted))/1000);dojoBaseFlashKey(k,f);const u=dojoTrack(r,mode,elapsed,'flash');dojoRecordButton(r,mode,elapsed);if(u.length)setTimeout(()=>dojoNotice(u),250);return}return dojoBaseFlashKey(k,f)};
 const dojoBaseMixedKey=mixedFlashKey;mixedFlashKey=function(k){if(k==='決定'&&run?.stage==='answer'&&run.buffer&&run.buffer!=='-'){const ok=run.buffer===run.flashData?.answer,r={answered:1,correct:ok?1:0,noMiss:!!run.noMiss,started:run.started||dojoFlashStarted};const mode=currentMode,elapsed=Math.max(0,(Date.now()-(run.started||dojoFlashStarted))/1000);dojoBaseMixedKey(k);const u=dojoTrack(r,mode,elapsed,'flash');dojoRecordButton(r,mode,elapsed);if(u.length)setTimeout(()=>dojoNotice(u),250);return}return dojoBaseMixedKey(k)};
-function dojoSetTheme(){const a=dojoStore.get('appearance',{}),t=a.theme||'Blue';const themes={Blue:['#10213b','#1b2f4d','#365d91','#76a9ff','#f4f7fb','#aab7c9'],Fire:['#17120f','#2a211b','#5b3827','#ff9a45','#fff4e9','#c8b8aa'],Purple:['#21172d','#342343','#67427e','#d68be8','#fff5ff','#c7b2ce'],Teal:['#102a2a','#193d3b','#28635e','#65c9b8','#effffc','#a8c9c4'],Lime:['#171d10','#29351b','#465d2b','#b8e45d','#f7ffe9','#c0cba9'],'Electric Dream':['#101b3d','#1d2c59','#3c4f91','#56d8ef','#f3f8ff','#b7c9e7'],Sunset:['#321d28','#4d2b38','#8d4850','#ffad7a','#fff5ee','#e5c6c1'],Aurora:['#102b31','#194448','#26726b','#70e0b2','#effff8','#b3d9ce']};let c=themes[t]||themes.Blue;let root=document.documentElement;if((a.mode||theme)==='light'){c=['#f2f5fa','#ffffff','#e8eef7',c[3],'#172235','#5d6b80']}root.style.setProperty('--bg',c[0]);root.style.setProperty('--panel',c[1]);root.style.setProperty('--panel2',c[2]);root.style.setProperty('--line',c[2]);root.style.setProperty('--accent',c[3]);root.style.setProperty('--text',c[4]);root.style.setProperty('--muted',c[5]);root.style.setProperty('--accentText','#07131f');if(a.custom){for(const [k,v] of Object.entries(a.custom))root.style.setProperty('--'+k,v)}root.style.fontSize=({small:'14px',medium:'16px',large:'18px'}[a.font]||'16px');let gradDir=({horizontal:'90deg',vertical:'180deg',diagonal:'135deg'}[a.gradDirection]||'135deg');let presetGrad={'Electric Dream':['#18d9e8','#4268ff','#8d45d8'],'Sunset':['#ff9c55','#f05a83','#8f3c73'],'Aurora':['#147d80','#25b878','#9be36c']}[t];let grad=a.gradient?[a.gradStart,...(a.gradUseMid!==false?[a.gradMid]:[]),a.gradEnd]:presetGrad;let gradCss=grad?`linear-gradient(${gradDir},${grad.join(',')})`:'';document.body.style.backgroundImage=a.background?`${gradCss?gradCss+',':''}linear-gradient(${a.overlay||'rgba(0,0,0,.35)'},${a.overlay||'rgba(0,0,0,.35)'}),url(${a.background})`:gradCss;document.body.style.backgroundSize='cover';document.body.style.backgroundAttachment='fixed';document.body.style.backgroundPosition='center';document.body.style.backgroundRepeat='no-repeat';document.body.dataset.density=a.density||'standard';document.body.dataset.radius=a.radius||'medium';document.body.dataset.glow=a.glow||'none';document.body.dataset.anim=a.anim||'standard';theme=a.mode||'dark';document.documentElement.dataset.theme=theme;localStorage.setItem('ansan_theme',theme);if($('#themeToggle'))$('#themeToggle').textContent=theme==='dark'?'☀ ライト':'☾ ダーク'}
+function dojoPalette(name,mode='dark'){
+ const themes={
+  Blue:['#10213b','#1b2f4d','#365d91','#76a9ff','#f4f7fb','#aab7c9'],
+  Fire:['#17120f','#2a211b','#5b3827','#ff9a45','#fff4e9','#c8b8aa'],
+  Purple:['#21172d','#342343','#67427e','#d68be8','#fff5ff','#c7b2ce'],
+  Teal:['#102a2a','#193d3b','#28635e','#65c9b8','#effffc','#a8c9c4'],
+  Lime:['#171d10','#29351b','#465d2b','#b8e45d','#f7ffe9','#c0cba9'],
+  'Electric Dream':['#101b3d','#1d2c59','#3c4f91','#56d8ef','#f3f8ff','#b7c9e7'],
+  Sunset:['#321d28','#4d2b38','#8d4850','#ffad7a','#fff5ee','#e5c6c1'],
+  Aurora:['#102b31','#194448','#26726b','#70e0b2','#effff8','#b3d9ce']
+ };
+ let c=[...(themes[name]||themes.Blue)];
+ if(mode==='light')c=['#f2f5fa','#ffffff','#e8eef7',c[3],'#172235','#5d6b80'];
+ return {bg:c[0],panel:c[1],panel2:c[2],accent:c[3],text:c[4],muted:c[5]};
+}
+function dojoHexText(hex){
+ const h=String(hex||'#000000').replace('#','');
+ if(!/^[0-9a-f]{6}$/i.test(h))return '#ffffff';
+ const n=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+ return .2126*n[0]+.7152*n[1]+.0722*n[2]>.42?'#101827':'#ffffff';
+}
+function dojoSetTheme(){
+ const a=dojoStore.get('appearance',{}),mode=a.mode||theme||'dark',palette=dojoPalette(a.theme||'Blue',mode),root=document.documentElement;
+ let c={...palette};
+ // Custom colors are opt-in so changing a preset always restores its own palette.
+ if(a.customEnabled&&a.custom){
+  for(const k of ['bg','panel','panel2','accent','text','muted'])if(/^#[0-9a-f]{6}$/i.test(a.custom[k]||''))c[k]=a.custom[k];
+ }
+ for(const [k,v] of Object.entries(c))root.style.setProperty('--'+k,v);
+ root.style.setProperty('--line',c.panel2);
+ root.style.setProperty('--input',mode==='light'?'#ffffff':c.bg);
+ root.style.setProperty('--accentText',dojoHexText(c.accent));
+ root.style.colorScheme=mode;
+ root.style.fontSize=({small:'14px',medium:'16px',large:'18px'}[a.font]||'16px');
+ const gradDir=({horizontal:'90deg',vertical:'180deg',diagonal:'135deg'}[a.gradDirection]||'135deg');
+ const presetGrad={'Electric Dream':['#18d9e8','#4268ff','#8d45d8'],Sunset:['#ff9c55','#f05a83','#8f3c73'],Aurora:['#147d80','#25b878','#9be36c']}[a.theme||'Blue'];
+ const customGrad=a.gradient?[a.gradStart,...(a.gradUseMid!==false?[a.gradMid]:[]),a.gradEnd].filter(x=>/^#[0-9a-f]{6}$/i.test(x||'')):null;
+ const grad=customGrad?.length>=2?customGrad:presetGrad;
+ const gradCss=grad?`linear-gradient(${gradDir},${grad.join(',')})`:'';
+ const overlay=a.overlay||'rgba(0,0,0,.35)';
+ document.body.style.backgroundImage=a.background?`${gradCss?gradCss+',':''}linear-gradient(${overlay},${overlay}),url(${a.background})`:gradCss;
+ document.body.style.backgroundColor=c.bg;
+ document.body.style.backgroundSize='cover';document.body.style.backgroundAttachment='fixed';
+ document.body.style.backgroundPosition='center';document.body.style.backgroundRepeat='no-repeat';
+ document.body.dataset.density=a.density||'standard';document.body.dataset.radius=a.radius||'medium';
+ document.body.dataset.glow=a.glow||'none';document.body.dataset.anim=a.anim||'standard';
+ theme=mode;document.documentElement.dataset.theme=mode;localStorage.setItem('ansan_theme',mode);
+ if($('#themeToggle'))$('#themeToggle').textContent=mode==='dark'?'☀ ライト':'☾ ダーク';
+}
 $('#themeToggle').onclick=()=>{let a=dojoStore.get('appearance',{});a.mode=(a.mode||theme)==='dark'?'light':'dark';dojoStore.set('appearance',a);dojoSetTheme()};
-function dojoAppearancePage(){clearRun();let a=dojoStore.get('appearance',{theme:'Blue',mode:theme,font:'medium',density:'standard',radius:'medium',anim:'standard',glow:'none'});const colors=['Blue','Fire','Purple','Teal','Lime','Electric Dream','Sunset','Aurora'];app.innerHTML=`<section class="panel"><div class="inline"><button id="dBack">← 戻る</button><h1>外観設定</h1></div><h2>テーマ</h2><div class="dojo-themes">${colors.map(x=>`<button data-dtheme="${x}" class="${a.theme===x?'primary':''}">${x}</button>`).join('')}</div><h2>表示モード</h2><select id="dMode"><option value="dark">ダーク</option><option value="light">ライト</option></select><h2>カスタムグラデーション</h2><label class="check"><input type="checkbox" id="dGradient">グラデーションを使う</label><label class="check"><input type="checkbox" id="dGradUseMid" checked>中間色を使う</label><div class="dojo-colors"><label>開始色<input type="color" id="dGradStart" value="#173a75"></label><label>中間色（任意）<input type="color" id="dGradMid" value="#513d91"></label><label>終了色<input type="color" id="dGradEnd" value="#18a6a6"></label></div><select id="dGradDirection"><option value="horizontal">横方向</option><option value="vertical">縦方向</option><option value="diagonal">斜め方向</option></select><h2>文字サイズ</h2><select id="dFont"><option value="small">小</option><option value="medium">標準</option><option value="large">大</option></select><h2>表示密度</h2><select id="dDensity"><option value="compact">コンパクト</option><option value="standard">標準</option><option value="spacious">ゆったり</option></select><h2>角丸</h2><select id="dRadius"><option value="small">小</option><option value="medium">標準</option><option value="large">大</option></select><h2>アニメーション</h2><select id="dAnim"><option value="none">なし</option><option value="standard">標準</option><option value="smooth">滑らか</option></select><h2>光彩効果</h2><select id="dGlow"><option value="none">なし</option><option value="weak">弱</option><option value="strong">強</option></select><h2>背景画像</h2><input type="file" id="dBgFile" accept="image/*"><p class="setting-note">画像は全画面に固定表示されます。文字の読みやすさを保つため暗いオーバーレイを重ねます。</p><button id="dBgRemove">背景画像を削除</button><h2>カスタムカラー</h2><div class="dojo-colors">${[['bg','背景'],['panel','カード'],['accent','メイン'],['line','アクセント'],['text','文字'],['muted','補助文字']].map(([k,n])=>`<label>${n}<input type="color" data-color="${k}" value="${a.custom?.[k]||'#334455'}"></label>`).join('')}</div><div class="actions"><button class="primary" id="dSave">設定を保存</button><button id="dReset">外観設定をリセット</button></div></section>`;$('#dBack').onclick=home;$('#dMode').value=a.mode||'dark';$('#dFont').value=a.font||'medium';$('#dDensity').value=a.density||'standard';$('#dRadius').value=a.radius||'medium';$('#dAnim').value=a.anim||'standard';$('#dGlow').value=a.glow||'none';$('#dGradient').checked=!!a.gradient;$('#dGradUseMid').checked=a.gradUseMid!==false;$('#dGradStart').value=a.gradStart||'#173a75';$('#dGradMid').value=a.gradMid||'#513d91';$('#dGradEnd').value=a.gradEnd||'#18a6a6';$('#dGradDirection').value=a.gradDirection||'diagonal';$$('[data-dtheme]').forEach(b=>b.onclick=()=>{a.theme=b.dataset.dtheme;$$('[data-dtheme]').forEach(x=>x.classList.toggle('primary',x===b))});$('#dBgFile').onchange=async e=>{let f=e.target.files?.[0];if(!f)return;let data=await new Promise((resolve,reject)=>{let im=new Image(),url=URL.createObjectURL(f);im.onload=()=>{let cv=document.createElement('canvas'),scale=Math.min(1,1600/Math.max(im.width,im.height));cv.width=im.width*scale;cv.height=im.height*scale;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(url);resolve(cv.toDataURL('image/jpeg',.72))};im.onerror=reject;im.src=url});a.background=data;};$('#dBgRemove').onclick=()=>{a.background='';};$('#dSave').onclick=()=>{a.mode=$('#dMode').value;a.font=$('#dFont').value;a.density=$('#dDensity').value;a.radius=$('#dRadius').value;a.anim=$('#dAnim').value;a.glow=$('#dGlow').value;a.gradient=$('#dGradient').checked;a.gradUseMid=$('#dGradUseMid').checked;a.gradStart=$('#dGradStart').value;a.gradMid=$('#dGradMid').value;a.gradEnd=$('#dGradEnd').value;a.gradDirection=$('#dGradDirection').value;a.custom={};$$('[data-color]').forEach(x=>a.custom[x.dataset.color]=x.value);dojoStore.set('appearance',a);dojoSetTheme();alert('外観設定を保存しました。')};$('#dReset').onclick=()=>{if(!confirm('外観設定だけを初期状態に戻します。よろしいですか？'))return;localStorage.removeItem('ansan_appearance');dojoSetTheme();dojoAppearancePage()}}
+function dojoAppearancePage(){
+ clearRun();
+ let a=dojoStore.get('appearance',{theme:'Blue',mode:theme||'dark',font:'medium',density:'standard',radius:'medium',anim:'standard',glow:'none'});
+ const colors=['Blue','Fire','Purple','Teal','Lime','Electric Dream','Sunset','Aurora'];
+ const palette=dojoPalette(a.theme||'Blue',a.mode||theme||'dark');
+ const oldCustom=a.custom||{};
+ // Ignore the former hard-coded placeholder palette; preserve genuinely customized legacy colors.
+ const legacyPlaceholder=Object.keys(oldCustom).length>0&&Object.values(oldCustom).every(v=>String(v).toLowerCase()==='#334455');
+ const customValues={...palette,...(legacyPlaceholder?{}:oldCustom)};
+ // Migrate the former "line" field to the new "main surface" field.
+ if(!legacyPlaceholder&&oldCustom.panel2===undefined&&oldCustom.line)customValues.panel2=oldCustom.line;
+ app.innerHTML=`<section class="panel">
+ <div class="inline"><button id="dBack">← 戻る</button><h1>外観設定</h1></div>
+ <h2>テーマ</h2><div class="dojo-themes">${colors.map(x=>`<button type="button" data-dtheme="${x}" class="${a.theme===x?'primary':''}">${x}</button>`).join('')}</div>
+ <h2>表示モード</h2><select id="dMode"><option value="dark">ダーク</option><option value="light">ライト</option></select>
+ <h2>カスタムカラー</h2>
+ <label class="check"><input type="checkbox" id="dCustomEnabled">カスタムカラーを使用する</label>
+ <p class="setting-note">OFFなら選択したテーマの配色が使われます。ONにすると下の6色で上書きします。</p>
+ <div class="dojo-colors">
+ <label>背景<input type="color" data-color="bg"></label>
+ <label>カード<input type="color" data-color="panel"></label>
+ <label>メイン<input type="color" data-color="panel2"></label>
+ <label>アクセント<input type="color" data-color="accent"></label>
+ <label>文字<input type="color" data-color="text"></label>
+ <label>補助文字<input type="color" data-color="muted"></label>
+ </div>
+ <h2>カスタムグラデーション</h2>
+ <label class="check"><input type="checkbox" id="dGradient">カスタムグラデーションを使う</label>
+ <label class="check"><input type="checkbox" id="dGradUseMid" checked>中間色を使う</label>
+ <div class="dojo-colors">
+ <label>開始色<input type="color" id="dGradStart" value="#173a75"></label>
+ <label>中間色<input type="color" id="dGradMid" value="#513d91"></label>
+ <label>終了色<input type="color" id="dGradEnd" value="#18a6a6"></label>
+ </div>
+ <select id="dGradDirection"><option value="horizontal">横方向</option><option value="vertical">縦方向</option><option value="diagonal">斜め方向</option></select>
+ <h2>文字サイズ</h2><select id="dFont"><option value="small">小</option><option value="medium">標準</option><option value="large">大</option></select>
+ <h2>表示密度</h2><select id="dDensity"><option value="compact">コンパクト</option><option value="standard">標準</option><option value="spacious">ゆったり</option></select>
+ <h2>角丸</h2><select id="dRadius"><option value="small">小</option><option value="medium">標準</option><option value="large">大</option></select>
+ <h2>アニメーション</h2><select id="dAnim"><option value="none">なし</option><option value="standard">標準</option><option value="smooth">滑らか</option></select>
+ <h2>光彩効果</h2><select id="dGlow"><option value="none">なし</option><option value="weak">弱</option><option value="strong">強</option></select>
+ <h2>背景画像</h2><input type="file" id="dBgFile" accept="image/*">
+ <p class="setting-note">画像は全画面に固定表示されます。文字の読みやすさを保つため暗いオーバーレイを重ねます。</p>
+ <button type="button" id="dBgRemove">背景画像を削除</button>
+ <div class="actions"><button class="primary" id="dSave">設定を保存</button><button id="dReset">外観設定をリセット</button></div>
+ </section>`;
+ $('#dBack').onclick=home;
+ $('#dMode').value=a.mode||theme||'dark';
+ $('#dFont').value=a.font||'medium';$('#dDensity').value=a.density||'standard';
+ $('#dRadius').value=a.radius||'medium';$('#dAnim').value=a.anim||'standard';$('#dGlow').value=a.glow||'none';
+ $('#dCustomEnabled').checked=!!a.customEnabled;
+ $('#dGradient').checked=!!a.gradient;$('#dGradUseMid').checked=a.gradUseMid!==false;
+ $('#dGradStart').value=a.gradStart||'#173a75';$('#dGradMid').value=a.gradMid||'#513d91';
+ $('#dGradEnd').value=a.gradEnd||'#18a6a6';$('#dGradDirection').value=a.gradDirection||'diagonal';
+ $$('[data-color]').forEach(x=>x.value=customValues[x.dataset.color]||palette[x.dataset.color]);
+ $$('[data-dtheme]').forEach(b=>b.onclick=()=>{
+  a.theme=b.dataset.dtheme;
+  $$('[data-dtheme]').forEach(x=>x.classList.toggle('primary',x===b));
+  if(!$('#dCustomEnabled').checked){
+   const next=dojoPalette(a.theme,$('#dMode').value);
+   $$('[data-color]').forEach(x=>x.value=next[x.dataset.color]);
+  }
+ });
+ $('#dMode').onchange=()=>{
+  if(!$('#dCustomEnabled').checked){
+   const next=dojoPalette(a.theme,$('#dMode').value);
+   $$('[data-color]').forEach(x=>x.value=next[x.dataset.color]);
+  }
+ };
+ $('#dBgFile').onchange=async e=>{
+  const f=e.target.files?.[0];if(!f)return;
+  try{
+   const data=await new Promise((resolve,reject)=>{
+    const im=new Image(),url=URL.createObjectURL(f);
+    im.onload=()=>{const cv=document.createElement('canvas'),scale=Math.min(1,1600/Math.max(im.width,im.height));
+     cv.width=Math.round(im.width*scale);cv.height=Math.round(im.height*scale);
+     cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(url);
+     resolve(cv.toDataURL('image/jpeg',.72));};
+    im.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('画像を読み込めませんでした。'));};im.src=url;
+   });
+   a.background=data;
+  }catch(err){alert(err.message||'画像を読み込めませんでした。');}
+ };
+ $('#dBgRemove').onclick=()=>{a.background='';$('#dBgFile').value='';};
+ $('#dSave').onclick=()=>{
+  a.mode=$('#dMode').value;a.font=$('#dFont').value;a.density=$('#dDensity').value;
+  a.radius=$('#dRadius').value;a.anim=$('#dAnim').value;a.glow=$('#dGlow').value;
+  a.customEnabled=$('#dCustomEnabled').checked;
+  a.custom={};$$('[data-color]').forEach(x=>a.custom[x.dataset.color]=x.value);
+  a.gradient=$('#dGradient').checked;a.gradUseMid=$('#dGradUseMid').checked;
+  a.gradStart=$('#dGradStart').value;a.gradMid=$('#dGradMid').value;
+  a.gradEnd=$('#dGradEnd').value;a.gradDirection=$('#dGradDirection').value;
+  dojoStore.set('appearance',a);dojoSetTheme();alert('外観設定を保存しました。');
+ };
+ $('#dReset').onclick=()=>{
+  if(!confirm('外観設定だけを初期状態に戻します。よろしいですか？'))return;
+  localStorage.removeItem('ansan_appearance');dojoSetTheme();dojoAppearancePage();
+ };
+}
 function dojoProfilePage(){clearRun();let p=dojoStore.get('profile',{nickname:'暗算修行者',image:''}),s=dojoState(),un=dojoUnlocks(),lv=level(),progress=points%1000,titleCount=Object.keys(dojoTitles).filter(x=>Number(x)<=lv).length+(lv>=100?Math.floor((lv-100)/50)+1:0),latest=dojoAchievements.find(a=>a.id===un[un.length-1]);app.innerHTML=`<section class="panel"><div class="inline"><button id="pBack">← ホーム</button><h1>プロフィール</h1></div><div class="dojo-profile">${p.image?`<img src="${p.image}" alt="プロフィール画像">`:'<div class="dojo-avatar">道</div>'}<div><h2>${esc(p.nickname)}</h2><div class="muted">${dojoTitle(lv)} · ${lv} Lv.</div></div></div><div class="bigpoints">${points.toLocaleString()} pt</div><div class="pointbar"><div style="width:${progress/10}%"></div></div><p>${progress} / 1,000 pt（次のレベルまで${1000-progress} pt）</p><div class="fieldgrid"><div>累計練習回数<strong class="bigpoints">${s.sessions}</strong></div><div>累計練習時間<strong class="bigpoints">${formatElapsed(s.seconds)}</strong></div><div>完了問題数<strong class="bigpoints">${s.problems}</strong></div><div>獲得称号数<strong class="bigpoints">${titleCount}</strong></div><div>獲得実績<strong class="bigpoints">${un.length}/58</strong></div><div>最新の実績<strong>${latest?esc(latest.name):'まだありません'}</strong></div><div>現在の称号<strong>${dojoTitle(lv)}</strong></div><div>肩書き<strong>${esc(p.prefix||'駆け出しの')}${esc(p.suffix||'挑戦者')}</strong></div></div><div class="actions"><button id="pEdit">プロフィール編集</button><button id="pAch">実績一覧</button><button id="pHist">練習履歴</button><button id="pTitles">称号一覧</button><button id="pAppearance">外観設定</button></div></section>`;$('#pBack').onclick=home;$('#pEdit').onclick=dojoEditProfile;$('#pAch').onclick=dojoAchievementsPage;$('#pHist').onclick=dojoHistoryPage;$('#pTitles').onclick=dojoTitlesPage;$('#pAppearance').onclick=dojoAppearancePage}
 function dojoEditProfile(){let p=dojoStore.get('profile',{nickname:'暗算修行者',image:''}),un=dojoUnlocks(),pre=dojoAchievements.filter(a=>a.slot==='prefix'&&un.includes(a.id)),suf=dojoAchievements.filter(a=>a.slot==='suffix'&&un.includes(a.id));let prefixes=[...new Set(['駆け出しの',...pre.map(a=>a.word)])],suffixes=[...new Set(['挑戦者',...suf.map(a=>a.word)])];app.innerHTML=`<section class="panel"><h1>プロフィール編集</h1><label class="field">ニックネーム（12文字以内）<input id="pNick" maxlength="12" value="${esc(p.nickname)}"></label><label class="field">プロフィール画像<input id="pImage" type="file" accept="image/*"></label><h2>肩書き・前半</h2><select id="pPrefix">${prefixes.map(w=>`<option>${esc(w)}</option>`).join('')}</select><h2>肩書き・後半</h2><select id="pSuffix">${suffixes.map(w=>`<option>${esc(w)}</option>`).join('')}</select><p class="muted">${esc(p.prefix||'駆け出しの')}${esc(p.suffix||'挑戦者')}</p><div class="actions"><button class="primary" id="pSave">保存</button><button id="pCancel">戻る</button></div></section>`;$('#pPrefix').value=p.prefix||'駆け出しの';$('#pSuffix').value=p.suffix||'挑戦者';let image=p.image;$('#pImage').onchange=async e=>{let f=e.target.files?.[0];if(!f)return;image=await new Promise((resolve,reject)=>{let im=new Image(),url=URL.createObjectURL(f);im.onload=()=>{let c=document.createElement('canvas'),z=Math.min(1,500/Math.max(im.width,im.height));c.width=im.width*z;c.height=im.height*z;c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);resolve(c.toDataURL('image/jpeg',.8))};im.onerror=reject;im.src=url})};$('#pSave').onclick=()=>{let nick=$('#pNick').value.trim();if(!nick){alert('ニックネームを入力してください');return}dojoStore.set('profile',{nickname:nick,image,prefix:$('#pPrefix').value,suffix:$('#pSuffix').value});dojoProfilePage()};$('#pCancel').onclick=dojoProfilePage}
 function dojoAchievementsPage(){clearRun();let s=dojoState(),un=dojoUnlocks(),cats=['継続系','モード系','精度系','挑戦者系'];app.innerHTML=`<section class="panel"><div class="inline"><button id="aBack">← プロフィール</button><h1>実績一覧</h1><span class="pill">${un.length}/58 達成</span></div>${cats.map(c=>`<h2>${c}</h2>${dojoAchievements.filter(a=>a.cat===c).map(a=>{let p=Math.min(dojoProgress(a,s),a.goal),done=un.includes(a.id);return `<div class="dojo-ach ${done?'done':''}"><div class="inline" style="justify-content:space-between"><strong>${esc(a.name)}</strong><span>${done?'達成済み':'未達成'}</span></div><p>${esc(a.desc)}</p><div class="dojo-meter"><span style="width:${Math.min(100,p/a.goal*100)}%"></span></div><small>${p.toLocaleString()} / ${a.goal.toLocaleString()} · 解放ワード：${esc(a.word)}</small></div>`}).join('')}`).join('')}</section>`;$('#aBack').onclick=dojoProfilePage}
