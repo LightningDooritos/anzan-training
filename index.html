@@ -72,21 +72,23 @@ h1{font-size:25px;margin:7px 0 8px}h2{font-size:19px;margin:0 0 14px}.panel{back
 }
 
 
-/* Fullscreen practice mode */
-#app:fullscreen{box-sizing:border-box;width:100%;height:100%;min-height:100vh;overflow:auto;padding:clamp(12px,2.5vw,32px);background:var(--bg);color:var(--text);display:flex;flex-direction:column;justify-content:center}
-#app:fullscreen .stats{width:min(1500px,100%);margin:0 auto 12px}
-#app:fullscreen .panel{width:100%;max-width:1500px;margin:0 auto;flex:1;display:flex;flex-direction:column;justify-content:center;padding:clamp(18px,3vh,44px)}
-#app:fullscreen .problem{font-size:clamp(56px,10vw,150px);margin:clamp(16px,3vh,42px) 0}
-#app:fullscreen .problem.small{font-size:clamp(42px,7vw,100px)}
-#app:fullscreen .answer-display{width:min(1000px,100%);min-height:clamp(84px,12vh,150px);font-size:clamp(44px,6vw,76px)}
-#app:fullscreen .keypad{width:min(1000px,100%);gap:clamp(10px,1.5vw,20px);margin:clamp(16px,2.5vh,32px) auto}
-#app:fullscreen .keypad button{min-height:clamp(82px,12vh,140px);font-size:clamp(38px,5vw,64px)}
-#app:fullscreen .prime-grid{grid-auto-rows:clamp(72px,10vh,120px);grid-template-columns:repeat(var(--cols),clamp(72px,8vw,120px));gap:clamp(10px,1.2vw,18px)}
-#app:fullscreen .prime-grid button{width:100%;height:100%;font-size:clamp(28px,4vw,48px)}
-#app:fullscreen .actions{margin-top:clamp(12px,2vh,24px)}
+/* Browser-level fullscreen: requestFullscreen is applied to the document root. */
 .fullscreen-toggle{position:fixed;z-index:10000;right:14px;top:14px;border-radius:12px;padding:10px 14px;font-size:16px;font-weight:800;box-shadow:0 2px 12px #0003}
-#app:fullscreen .fullscreen-toggle{position:fixed;top:12px;right:12px}
-@media(max-width:520px){#app:fullscreen{padding:10px}#app:fullscreen .panel{padding:14px 8px}#app:fullscreen .problem{font-size:clamp(44px,12vw,76px)}#app:fullscreen .keypad button{min-height:clamp(68px,10vh,94px);font-size:clamp(30px,8vw,44px)}.fullscreen-toggle{top:8px;right:8px;padding:8px 10px;font-size:13px}}
+body.fullscreen-active{overflow:hidden}
+body.fullscreen-active .wrap{width:100%;height:100vh;height:100dvh;min-height:0;margin:0;padding:clamp(12px,2vw,28px);display:flex;flex-direction:column}
+body.fullscreen-active .top,body.fullscreen-active .footer{display:none!important}
+body.fullscreen-active #app{width:100%;flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;overflow:auto;padding:clamp(12px,2.5vw,32px)}
+body.fullscreen-active #app .stats{width:min(1500px,100%);margin:0 auto 12px}
+body.fullscreen-active #app .panel{width:100%;max-width:1500px;margin:0 auto;flex:1;display:flex;flex-direction:column;justify-content:center;padding:clamp(18px,3vh,44px)}
+body.fullscreen-active #app .problem{font-size:clamp(56px,10vw,150px);margin:clamp(16px,3vh,42px) 0}
+body.fullscreen-active #app .problem.small{font-size:clamp(42px,7vw,100px)}
+body.fullscreen-active #app .answer-display{width:min(1000px,100%);min-height:clamp(84px,12vh,150px);font-size:clamp(44px,6vw,76px)}
+body.fullscreen-active #app .keypad{width:min(1000px,100%);gap:clamp(10px,1.5vw,20px);margin:clamp(16px,2.5vh,32px) auto}
+body.fullscreen-active #app .keypad button{min-height:clamp(82px,12vh,140px);font-size:clamp(38px,5vw,64px)}
+body.fullscreen-active #app .prime-grid{grid-auto-rows:clamp(72px,10vh,120px);grid-template-columns:repeat(var(--cols),clamp(72px,8vw,120px));gap:clamp(10px,1.2vw,18px)}
+body.fullscreen-active #app .prime-grid button{width:100%;height:100%;font-size:clamp(28px,4vw,48px)}
+body.fullscreen-active #app .actions{margin-top:clamp(12px,2vh,24px)}
+@media(max-width:520px){body.fullscreen-active .wrap{padding:6px}body.fullscreen-active #app{padding:10px}body.fullscreen-active #app .panel{padding:14px 8px}body.fullscreen-active #app .problem{font-size:clamp(44px,12vw,76px)}body.fullscreen-active #app .keypad button{min-height:clamp(68px,10vh,94px);font-size:clamp(30px,8vw,44px)}.fullscreen-toggle{top:8px;right:8px;padding:8px 10px;font-size:13px}}
 </style></head>
 <body><div class="wrap"><header class="top"><div><div class="brand">暗トレ道場</div><div class="sub">努力を裏切るな。</div></div><div class="topright"><button class="themebtn" id="themeToggle" type="button">☀ ライト</button><div class="pill" id="levelBadge">Lv.1 · 0 pt</div></div></header><main id="app"></main><footer class="footer">ポイントはこのブラウザーに保存されます。</footer></div>
 <script>
@@ -249,12 +251,29 @@ function finishPrime(){
 }
 
 function startRun(c){cfg=c;if(currentMode==='flash'){startFlash(c);return}if(currentMode==='prime'){try{startPrime(c)}catch(e){clearRun();alert(e.message)}return}try{run={items:[],index:0,correct:0,answered:0,started:Date.now(),remaining:c.seconds,history:[]};if(c.type==='count')run.items=Array.from({length:c.count},()=>gen(currentMode,c));else run.items=[gen(currentMode,c)];showPlay();if(c.type==='time'){updateClock();timerId=setInterval(()=>{if(!run)return;run.remaining=Math.max(0,c.seconds-(Date.now()-run.started)/1000);updateClock();if(run.remaining<=0)finishRun()},100)}}catch(e){clearRun();alert(e.message)}}
+function getFullscreenElement(){return document.fullscreenElement||document.webkitFullscreenElement||null}
+async function enterBrowserFullscreen(){
+ const root=document.documentElement;
+ if(root.requestFullscreen){await root.requestFullscreen();return}
+ if(root.webkitRequestFullscreen){root.webkitRequestFullscreen();return}
+ throw new Error('このブラウザーはページ全体のフルスクリーンに対応していません。')
+}
+async function exitBrowserFullscreen(){
+ if(document.exitFullscreen){await document.exitFullscreen();return}
+ if(document.webkitExitFullscreen){document.webkitExitFullscreen();return}
+}
+function syncFullscreenState(){
+ const active=getFullscreenElement()===document.documentElement;
+ document.body.classList.toggle('fullscreen-active',active);
+ const b=$('#fullscreenToggle');if(b)b.textContent=active?'全画面を終了':'⛶ 全画面';
+}
 function addFullscreenControl(){
- const b=document.createElement('button');b.type='button';b.id='fullscreenToggle';b.className='fullscreen-toggle';b.textContent=document.fullscreenElement===app?'全画面を終了':'⛶ 全画面';
- b.onclick=async()=>{try{if(document.fullscreenElement){await document.exitFullscreen()}else if(app.requestFullscreen){await app.requestFullscreen()}else{alert('このブラウザーでは全画面表示に対応していません。')} }catch(e){alert('全画面表示を開始できませんでした。ブラウザーの設定をご確認ください。')}};
+ const b=document.createElement('button');b.type='button';b.id='fullscreenToggle';b.className='fullscreen-toggle';b.textContent=getFullscreenElement()===document.documentElement?'全画面を終了':'⛶ 全画面';
+ b.onclick=async()=>{try{if(getFullscreenElement()){await exitBrowserFullscreen()}else{await enterBrowserFullscreen()}}catch(e){alert(e.message||'全画面表示を開始できませんでした。ブラウザーの設定をご確認ください。')}};
  app.appendChild(b);
 }
-document.addEventListener('fullscreenchange',()=>{const b=$('#fullscreenToggle');if(b)b.textContent=document.fullscreenElement===app?'全画面を終了':'⛶ 全画面'});
+document.addEventListener('fullscreenchange',syncFullscreenState);
+document.addEventListener('webkitfullscreenchange',syncFullscreenState);
 function showPlay(){let p=run.items[run.index];app.innerHTML=`<div class="stats"><span>${modes[currentMode][0]} · <span id="progress">1${cfg.type==='count'?'/'+cfg.count:'問目'}</span></span></div><section class="panel"><div class="problem ${currentMode==='mitori'?'small':''}" id="question">${p.prompt}</div><div class="status" id="status"></div><div id="answerDisplay" class="answer-display empty"></div><div class="keypad" id="keypad">${['7','8','9','4','5','6','1','2','3','−','0','⌫','.','C','決定'].map(k=>`<button type="button" data-key="${k}">${k}</button>`).join('')}</div><div class="actions"><button id="exit">SET</button></div></section>`;run.buffer='';renderBuffer();$('#exit').onclick=cancelRun;$('#keypad').onclick=e=>{let b=e.target.closest('button');if(b)handleKey(b.dataset.key)};addFullscreenControl();updateClock()}
 function renderBuffer(){let el=$('#answerDisplay');if(!el)return;el.textContent=run?.buffer||'';el.classList.toggle('empty',!run?.buffer)}
 function cancelRun(){const mode=currentMode;clearRun();if(mode)settings(mode,true);else home()}
@@ -290,12 +309,12 @@ function startFlash(c){
 }
 function flashAnswer(f){clearTimeout(timerId);run={flash:true,stage:'answer',buffer:'',locked:false,flashData:f};app.innerHTML=`<section class="panel"><h1>合計を入力</h1><div class="problem">${f.nums.length}口</div><div id="answerDisplay" class="answer-display empty"></div><div class="keypad" id="flashKeys">${['7','8','9','4','5','6','1','2','3','⌫','0','C','決定'].map(k=>`<button type="button" data-key="${k}">${k}</button>`).join('')}</div><div class="actions"><button id="flashCancel">SET</button></div></section>`;$('#flashCancel').onclick=cancelRun;$('#flashKeys').onclick=e=>{let b=e.target.closest('button');if(b)flashKey(b.dataset.key,f)};addFullscreenControl()}
 function flashKey(k,f){if(!run||run.locked)return;f=f||run.flashData;if(k==='決定'){if(!run.buffer)return;let ok=run.buffer===f.answer;run.locked=true;let leveled=awardPoints(10);run=null;app.innerHTML=`<section class="panel"><div class="problem">${ok?'○':'MISS'}</div><p class="muted" style="text-align:center">正解：${f.answer} · +10 pt</p>${leveled?`<p class="ok" style="text-align:center;font-size:20px;font-weight:900">LEVEL UP！ Lv.${level()}</p>`:''}<div class="actions"><button class="primary" id="homeAfterFlash">ホームに戻る</button><button id="backSettings">設定に戻る</button></div></section>`;$('#backSettings').onclick=()=>settings('flash',true);$('#homeAfterFlash').onclick=home;return}if(k==='C')run.buffer='';else if(k==='⌫')run.buffer=run.buffer.slice(0,-1);else if(/^\d$/.test(k)&&run.buffer.length<8)run.buffer+=k;renderBuffer()}
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();if(run)cancelRun();else if(currentMode)home();return}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(getFullscreenElement()===document.documentElement){e.preventDefault();exitBrowserFullscreen();return}e.preventDefault();if(run)cancelRun();else if(currentMode)home();return}
  if(!run&&currentMode&&$('#start')&&(e.key==='Enter'||e.key===' '||e.code==='Space')){
   if(e.repeat)return;
   e.preventDefault();$('#start').click();return;
  }
- if(!run)return;if(run.prime){e.preventDefault();return}if(e.key==='Enter'){e.preventDefault();if(run.flash){flashKey('決定');return}handleKey('Enter');return}if(run.flash){if(run.stage!=='answer')return;if(/^[0-9]$/.test(e.key)){e.preventDefault();flashKey(e.key)}else if(e.key==='Backspace'){e.preventDefault();flashKey('⌫')}else if(e.key==='Delete'){e.preventDefault();flashKey('C')}return}if(/^[0-9]$/.test(e.key)){e.preventDefault();handleKey(e.key)}else if(e.key==='.'||e.key==='Decimal'){e.preventDefault();handleKey('.')}else if(e.key==='-'||e.key==='_'){e.preventDefault();handleKey('-')}else if(e.key==='Backspace'){e.preventDefault();handleKey('Backspace')}else if(e.key==='Delete'){e.preventDefault();handleKey('C')} });
+ if(!run)return;if(run.prime){e.preventDefault();return}if(e.key==='Enter'){e.preventDefault();if(run.flash){flashKey('決定');return}handleKey('Enter');return}if(run.flash){if(run.stage!=='answer')return;const key=e.key==='Backspace'?'⌫':e.key==='Delete'?'C':e.key==='Enter'?'決定':/^[0-9]$/.test(e.key)?e.key:null;if(key!==null){e.preventDefault();if(currentMode==='mixedFlash')mixedFlashKey(key);else flashKey(key)}return}if(/^[0-9]$/.test(e.key)){e.preventDefault();handleKey(e.key)}else if(e.key==='.'||e.key==='Decimal'){e.preventDefault();handleKey('.')}else if(e.key==='-'||e.key==='_'){e.preventDefault();handleKey('-')}else if(e.key==='Backspace'){e.preventDefault();handleKey('Backspace')}else if(e.key==='Delete'){e.preventDefault();handleKey('C')} });
 
 // ===== 暗トレ！大型アップデート =====
 modes.rem=['余り計算','割り算の余りを求める'];
@@ -441,6 +460,7 @@ function mixedFlashAnswer(f){
  app.innerHTML=`<section class="panel"><h1>計算結果を入力</h1><div id="answerDisplay" class="answer-display empty"></div><div class="keypad" id="flashKeys">${['7','8','9','4','5','6','1','2','3','−','0','⌫','C','決定'].map(k=>`<button data-key="${k}">${k}</button>`).join('')}</div><div class="actions"><button id="flashCancel">SET</button></div></section>`;
  $('#flashCancel').onclick=cancelRun;
  $('#flashKeys').onclick=e=>{let b=e.target.closest('button');if(b)mixedFlashKey(b.dataset.key)};
+ addFullscreenControl();
 }
 function startRandomChallenge(mode,diff,noMiss){
  const names=['Beginner','Intermediate','Advanced','Expert','Lunatic'],d=diff+1,counts=[10,10,15,15,20],count=counts[diff];
